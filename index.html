@@ -1394,12 +1394,14 @@
 
       <div class="section-title" style="margin-top:0;">At a glance</div>
       <div class="report-grid" style="margin-bottom:8px;">
-        <div class="stat teal" id="glanceThisMonthStat" style="cursor:pointer;">
+        <div class="stat teal" id="glanceThisMonthStat" style="cursor:pointer;position:relative;">
+          <button type="button" class="glance-eye" data-k="month" style="position:absolute;top:8px;right:10px;background:none;border:0;font-size:16px;cursor:pointer;" title="Hide this value">👁️</button>
           <div class="num" id="glanceThisMonth">–</div>
           <div class="label">this month's spending — click for details</div>
           <div class="glance-delta" id="glanceThisMonthDelta"></div>
         </div>
-        <div class="stat" id="glanceUpcomingStat" style="cursor:pointer;">
+        <div class="stat" id="glanceUpcomingStat" style="cursor:pointer;position:relative;">
+          <button type="button" class="glance-eye" data-k="bills" style="position:absolute;top:8px;right:10px;background:none;border:0;font-size:16px;cursor:pointer;" title="Hide this value">👁️</button>
           <div class="num" id="glanceUpcomingBills">–</div>
           <div class="label">upcoming bills — click for details</div>
           <div class="glance-range-picker" onclick="event.stopPropagation();">
@@ -1458,6 +1460,21 @@
             <div><label class="field-label">To date</label><input type="date" id="reportRangeTo"></div>
           </div>
           <div id="reportRangeOut" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="accordion" data-key="report-spend-finder">
+        <button type="button" class="accordion-header"><span>Spend by month, date &amp; item (person, category, Home India)</span><span class="accordion-arrow">▸</span></button>
+        <div class="accordion-body">
+          <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">Pick From and To dates, then choose one particular, such as a person (Sharmila), a category (Tea, Lunch) or Home India, to see exactly what it cost month by month and day by day. Follows nothing else on this page, so it is safe to use on its own. The PDF is a ledger with separate headings for the summary, Resident Budget, card spend, INDIA HOME and INDIA INVESTMENT.</div>
+          <div class="form-grid">
+            <div><label class="field-label">From date</label><input type="date" id="sfFrom"></div>
+            <div><label class="field-label">To date</label><input type="date" id="sfTo"></div>
+          </div>
+          <label class="field-label" style="margin-top:8px;">Spend for</label>
+          <select id="sfItem" style="width:100%;"><option value="all">Everything (all categories and Home India)</option></select>
+          <button type="button" class="add-btn full-width" id="sfPdfBtn" style="margin-top:8px;">📄 Download ledger PDF (From – To)</button>
+          <div id="sfOut" style="margin-top:10px;"></div>
         </div>
       </div>
 
@@ -3645,6 +3662,35 @@ allStocks=demo;render();
               </div>
             </div>
 
+            <div class="accordion" data-key="screen-eii" style="margin-top:12px;">
+              <button type="button" class="accordion-header"><span>💎 ChatG Early Intrinsic Identifier</span><span class="accordion-arrow">▸</span></button>
+              <div class="accordion-body">
+                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;">A third, value-first 100-point checklist: conservative intrinsic value (Graham number, earnings power and a cautious cash-flow DCF) with a margin of safety, business quality, promoter integrity (holding and pledge), investor signals, trend and risk. Live data from Yahoo Finance plus NSE / Screener.in promoter and pledge filings. A research shortlist, not a buy list.</div>
+                <div class="add-row" style="margin-bottom:6px;">
+                  <select id="eiiScope" style="flex:1;">
+                    <option value="mine">My holdings, watchlist &amp; shortlists (fast)</option>
+                    <option value="midsmall">All Midcap + Smallcap (several minutes)</option>
+                    <option value="market">Entire NSE + BSE market (very long)</option>
+                  </select>
+                  <button type="button" class="add-btn ghost" id="eiiStop" style="display:none;">⏹ Stop</button>
+                </div>
+                <div class="add-row" style="margin-bottom:6px;">
+                  <select id="eiiMos" class="who-select" title="Margin of safety for the research entry zone"><option value="0.25">Margin of safety 25%</option><option value="0.30" selected>Margin of safety 30%</option><option value="0.40">Margin of safety 40%</option></select>
+                  <select id="eiiMin" class="who-select"><option value="0">All scored</option><option value="60">Score 60+</option><option value="70">Score 70+</option><option value="75" selected>Score 75+</option><option value="85">Score 85+</option></select>
+                  <select id="eiiSort" class="who-select"><option value="score">Highest score</option><option value="gap">Largest value gap</option><option value="quality">Best quality</option></select>
+                  <input type="text" id="eiiSearch" placeholder="Symbol or company" style="flex:1;min-width:120px;">
+                </div>
+                <button type="button" class="add-btn full-width" id="eiiRun">🔄 Scan live data</button>
+                <div id="eiiStatus" style="font-size:10.5px;color:var(--ink-soft);margin:4px 0;"></div>
+                <div class="report-grid" id="eiiSummary" style="margin:6px 0;"></div>
+                <div id="eiiOut" style="margin-top:8px;max-height:640px;overflow:auto;"></div>
+                <details style="font-size:11px;color:var(--ink-soft);margin-top:8px;line-height:1.5;"><summary style="cursor:pointer;font-weight:600;">How the 100 points are scored</summary>
+                  <b>Value 30</b>: gap between the conservative intrinsic value and today's price (average of the Graham number, earnings power and a cautious free-cash-flow DCF, whichever are available). <b>Quality 25</b>: 5-year ROCE and ROE, cash conversion, 3-year sales growth and debt. <b>Promoter integrity 20</b>: pledge level (unknown pledge scores low and is flagged) and promoter holding. <b>Investor signals 10</b>: promoter / insider holding level taken from filings. <b>Trend 10</b>: momentum versus the 50 and 200 day averages. <b>Risk / data 5</b>: deductions for thin size, interest cover, high debt and missing data. <b>Gates</b>: pledge above 25%, unverified pledge, or very small size mean "review", whatever the score. The entry zone is intrinsic value less your margin of safety (zone = 12% band below it); it is a research level, not a price instruction. Named high-profile investor tracking needs a licensed shareholding feed, which this free source does not provide.
+                </details>
+                <div style="font-size:10px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Unofficial free feeds, so some fields can be missing (shown as —). Missing data is never treated as zero risk. Not investment advice: verify filings before acting.</div>
+              </div>
+            </div>
+
             <div class="accordion" data-key="screen-track" style="margin-top:12px;">
               <button type="button" class="accordion-header"><span>📈 Signal Track Record</span><span class="accordion-arrow">▸</span></button>
               <div class="accordion-body">
@@ -4537,6 +4583,7 @@ allStocks=demo;render();
     renderBudget();
     renderOverview();
     renderReport();
+    try{ sfRender(); }catch(e){}
     renderAccounting();
     renderUAE();
     renderIndia();
@@ -9953,7 +10000,26 @@ allStocks=demo;render();
     const d = new Date(y, m - 2, 1);
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
   }
+  function glEye(){ try{ return JSON.parse(localStorage.getItem('shb_glance_eye') || '{}'); }catch(e){ return {}; } }
   function renderGlanceCards(){
+    const GL_IDS = { month: 'glanceThisMonth', bills: 'glanceUpcomingBills' };
+    renderGlanceCardsCore();
+    const ov = glEye(); let raw = {};
+    if(privacyMode && (ov.month === 'show' || ov.bills === 'show')){
+      privacyMode = false;
+      try{ renderGlanceCardsCore(); Object.keys(GL_IDS).forEach(k => { raw[k] = document.getElementById(GL_IDS[k]).textContent; }); }
+      finally{ privacyMode = true; }
+      renderGlanceCardsCore();
+    }
+    Object.keys(GL_IDS).forEach(k => {
+      const el = document.getElementById(GL_IDS[k]); if(!el) return;
+      const hidden = ov[k] === 'hide' ? true : ov[k] === 'show' ? false : privacyMode;
+      if(ov[k] === 'show' && privacyMode && raw[k] != null) el.textContent = raw[k];
+      if(ov[k] === 'hide' && !privacyMode) el.textContent = PRIVACY_MASK;
+      const b = document.querySelector('.glance-eye[data-k="' + k + '"]'); if(b){ b.textContent = hidden ? '\ud83d\ude48' : '\ud83d\udc41\ufe0f'; b.title = hidden ? 'Show this value' : 'Hide this value'; }
+    });
+  }
+  function renderGlanceCardsCore(){
     const scope = reportScopeVal();
     const curFmt = scope ? (amt) => fmtCountry(amt, scope) : fmt;
     const todayKey = monthKey(todayStr());
@@ -12819,6 +12885,258 @@ allStocks=demo;render();
     }
   })();
   async function meiRescanMine(){ const sel = document.getElementById('meiScope'); const old = sel && sel.value; if(sel) sel.value = 'mine'; try{ await meiAPI().refresh(); } finally { if(sel && old) sel.value = old; } }
+  // ---- ChatG Early Intrinsic Identifier: value-first 100-point score from live Yahoo + NSE/Screener data ----
+  let eiiRunning = false, eiiStopFlag = false, eiiData = [];
+  const eiiN = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  const eiiRs = v => v == null ? '\u2014' : '\u20b9' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: v >= 100 ? 0 : 2 });
+  function eiiValue(r){
+    const price = eiiN(r.price), eps = eiiN(r.eps), bv = eiiN(r.bookValue), mc = eiiN(r.marketCap);
+    const shares = (mc > 0 && price > 0) ? mc * 1e7 / price : null;
+    const g = eiiN(r.profitGrowth5Y) != null ? r.profitGrowth5Y : (eiiN(r.profitGrowth3Y) != null ? r.profitGrowth3Y : null);
+    const parts = [];
+    if(eps > 0 && bv > 0) parts.push({ m: 'Graham number', v: Math.sqrt(22.5 * eps * bv) });
+    if(eps > 0){ const gg = g == null ? 5 : Math.max(0, Math.min(g, 20)); parts.push({ m: 'Earnings power', v: eps * Math.max(8, Math.min(22, 8 + gg * 0.6)) }); }
+    const fcf = eiiN(r.freeCashFlow);
+    if(fcf > 0 && shares > 0){
+      const gr = (g == null ? 4 : Math.max(2, Math.min(g * 0.6, 12))) / 100, disc = 0.13, tg = 0.04; let pv = 0, c = fcf / shares;
+      for(let y = 1; y <= 5; y++){ c *= (1 + gr); pv += c / Math.pow(1 + disc, y); }
+      pv += (c * (1 + tg) / (disc - tg)) / Math.pow(1 + disc, 5);
+      parts.push({ m: 'Cash-flow DCF', v: pv });
+    }
+    if(!parts.length) return { iv: null, parts };
+    return { iv: parts.reduce((s, p) => s + p.v, 0) / parts.length, parts };
+  }
+  function eiiScore(r, mos){
+    const price = eiiN(r.price), flags = [], val = eiiValue(r), iv = val.iv;
+    const gap = (iv != null && price > 0) ? (iv - price) / price * 100 : null;
+    const vScore = gap == null ? 0 : Math.round(Math.max(0, Math.min(gap / 60, 1)) * 30);
+    if(gap == null) flags.push('Value unavailable');
+    const sc = (v, lo, hi, pts) => v == null ? 0 : Math.round(Math.max(0, Math.min((v - lo) / (hi - lo), 1)) * pts * 10) / 10;
+    const roce = eiiN(r.roce5Y) != null ? r.roce5Y : r.roce, roe = eiiN(r.roe5Y) != null ? r.roe5Y : r.roe;
+    const de = eiiN(r.debtEquity);
+    let q = sc(roce, 8, 22, 8) + sc(roe, 8, 20, 5) + sc(eiiN(r.salesGrowth3Y) != null ? r.salesGrowth3Y : r.salesGrowthBest, 5, 18, 4)
+      + ((eiiN(r.operatingCashFlow) > 0 ? 2 : 0) + (eiiN(r.freeCashFlow) > 0 ? 2 : 0)) + (de == null ? 0 : de <= 0.3 ? 4 : de <= 0.7 ? 3 : de <= 1.2 ? 1.5 : 0);
+    q = Math.round(Math.min(q, 25));
+    const pl = eiiN(r.pledgedPct), ph = eiiN(r.promoterHolding);
+    let pScore = 0, gate = '';
+    if(pl == null){ pScore += 3; flags.push('Pledge unverified'); gate = 'review'; }
+    else { pScore += pl <= 0.5 ? 12 : pl < 10 ? 8 : pl < 25 ? 4 : 0; if(pl >= 25){ flags.push('High pledge ' + pl.toFixed(0) + '%'); gate = 'exclude'; } else if(pl >= 10) flags.push('Pledge ' + pl.toFixed(0) + '%'); }
+    pScore += ph == null ? 0 : ph >= 50 ? 8 : ph >= 35 ? 6 : ph >= 25 ? 4 : 2;
+    if(ph == null) flags.push('Holding unknown');
+    const iScore = ph == null ? 0 : Math.round(Math.min(10, ph >= 60 ? 10 : ph >= 45 ? 8 : ph >= 30 ? 6 : 3) * (/filing|NSE|Screener/i.test(r.promoterSource || '') ? 1 : 0.6));
+    const tScore = r.momentum == null ? 0 : Math.round(r.momentum / 10);
+    let risk = 5; const mc = eiiN(r.marketCap), ic = eiiN(r.interestCoverage);
+    if(mc != null && mc < 300){ risk -= 2; flags.push('Small size'); if(mc < 100 && !gate) gate = 'review'; }
+    if(ic != null && ic < 2){ risk -= 1.5; flags.push('Weak interest cover'); }
+    if(de != null && de > 1.5){ risk -= 1; flags.push('High debt'); }
+    const missing = ['eps', 'bookValue', 'roce', 'roe', 'freeCashFlow'].filter(k => eiiN(r[k]) == null).length;
+    if(missing >= 2){ risk -= 1; flags.push('Data gaps'); }
+    risk = Math.max(0, Math.round(risk));
+    const score = Math.max(0, Math.min(100, vScore + q + pScore + iScore + tScore + risk));
+    const entryHigh = iv != null ? iv * (1 - mos) : null, entryLow = entryHigh != null ? entryHigh * 0.88 : null;
+    let acc = 'Value data missing, validate first';
+    if(entryHigh != null){
+      if(price <= entryHigh) acc = 'In the zone: stage over 3-4 quarters only if gates hold';
+      else if(price <= entryHigh * 1.15) acc = 'Near the zone: watch, ' + ((price / entryHigh - 1) * 100).toFixed(0) + '% above it';
+      else acc = 'Wait: price is ' + ((price / entryHigh - 1) * 100).toFixed(0) + '% above the zone';
+    }
+    const high = score >= 75 && !gate && gap != null && gap > 0;
+    return { sym: r.symbol, ysym: r.ysym, name: r.name || r.symbol, price, iv, gap, score, vScore, q, pScore, iScore, tScore, risk, entryLow, entryHigh, acc, flags, gate, high, parts: val.parts, raw: r,
+      exit: 'Review if price passes intrinsic value, pledge rises, ROCE falls or cash flow turns negative' };
+  }
+  function eiiRender(){
+    const out = document.getElementById('eiiOut'), sum = document.getElementById('eiiSummary'); if(!out) return;
+    const mos = Number(document.getElementById('eiiMos').value), min = Number(document.getElementById('eiiMin').value), sort = document.getElementById('eiiSort').value;
+    const q = (document.getElementById('eiiSearch').value || '').toLowerCase();
+    const all = eiiData.map(r => eiiScore(r, mos));
+    const arr = all.filter(x => x.score >= min && (x.sym + ' ' + x.name).toLowerCase().indexOf(q) >= 0)
+      .sort((a, b) => sort === 'gap' ? (b.gap == null ? -1e9 : b.gap) - (a.gap == null ? -1e9 : a.gap) : sort === 'quality' ? b.q - a.q : b.score - a.score);
+    const avg = all.length ? Math.round(all.reduce((s, x) => s + x.score, 0) / all.length) : null;
+    const cell = (n, l) => '<div class="stat"><div class="num">' + n + '</div><div class="label">' + l + '</div></div>';
+    sum.innerHTML = cell(all.length, 'stocks scanned') + cell(all.filter(x => x.high).length, 'high-conviction (75+, gates passed)') + cell(avg == null ? '\u2014' : avg, 'average score') + cell(all.filter(x => x.gate).length, 'flagged for review');
+    if(!arr.length){ out.innerHTML = '<div class="empty">' + (all.length ? 'No stock matches these filters.' : 'No scan yet. Tap Scan live data.') + '</div>'; return; }
+    const th = 'padding:5px 6px;text-align:left;white-space:nowrap;font-size:11px;color:var(--ink-soft);font-weight:600;', td = 'padding:5px 6px;white-space:nowrap;font-size:12px;border-top:1px solid var(--line,#e5e5e5);vertical-align:top;';
+    out.innerHTML = '<table style="border-collapse:collapse;width:100%;min-width:760px;"><tr><td style="' + th + '">#</td><td style="' + th + '">Company</td><td style="' + th + '">Score</td><td style="' + th + '">Price</td><td style="' + th + '">Intrinsic</td><td style="' + th + '">Value gap</td><td style="' + th + '">Research entry zone</td><td style="' + th + '">Accumulation window</td><td style="' + th + '">Flags</td></tr>'
+      + arr.slice(0, 150).map((x, i) => {
+        const col = x.high ? 'var(--invest,#0b7a4b)' : x.score >= 60 ? '#b7791f' : 'var(--ink-soft)';
+        return '<tr class="eii-row" data-i="' + escapeHtml(x.sym) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(x.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(x.sym) + '</span></td><td style="' + td + 'font-weight:700;color:' + col + ';">' + x.score + '/100</td><td style="' + td + '">' + eiiRs(x.price) + '</td><td style="' + td + '">' + eiiRs(x.iv) + '</td><td style="' + td + '">' + (x.gap == null ? '\u2014' : x.gap.toFixed(0) + '%') + '</td><td style="' + td + '">' + (x.entryHigh == null ? '\u2014' : eiiRs(x.entryLow) + ' \u2013 ' + eiiRs(x.entryHigh)) + '</td><td style="' + td + 'white-space:normal;min-width:170px;">' + escapeHtml(x.acc) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (x.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(x.flags.join(', ') || '\u2014') + '</td></tr>';
+      }).join('') + '</table>' + (arr.length > 150 ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the top 150 of ' + arr.length + '. Raise the minimum score to narrow.</div>' : '');
+  }
+  function eiiDetail(sym){
+    const mos = Number(document.getElementById('eiiMos').value);
+    const r = eiiData.find(x => x.symbol === sym); if(!r) return; const x = eiiScore(r, mos);
+    const old = document.getElementById('eiiModal'); if(old) old.remove();
+    const row = (l, v, m) => '<div class="sub-row"><span class="label">' + l + '</span><span>' + v + ' <span style="color:var(--ink-soft);font-size:11px;">/ ' + m + '</span></span></div>';
+    const f = (v, d) => v == null ? '\u2014' : Number(v).toFixed(d == null ? 1 : d);
+    const m = document.createElement('div'); m.id = 'eiiModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#222);border-radius:14px;max-width:460px;width:100%;padding:16px;max-height:90vh;overflow-y:auto;"><div style="font-weight:700;font-size:15px;">' + escapeHtml(x.name) + ' <span style="color:var(--ink-soft);font-size:12px;">' + escapeHtml(x.sym) + '</span></div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">Score ' + x.score + '/100' + (x.gate ? ' \u00b7 gate: ' + (x.gate === 'exclude' ? 'excluded' : 'needs review') : '') + '</div>'
+      + row('Value', x.vScore, 30) + row('Quality', x.q, 25) + row('Promoter integrity', x.pScore, 20) + row('Investor signals', x.iScore, 10) + row('Trend', x.tScore, 10) + row('Risk / data', x.risk, 5)
+      + '<div style="font-weight:600;margin:10px 0 4px;font-size:12px;">Intrinsic value methods</div>' + (x.parts.length ? x.parts.map(p => '<div class="sub-row"><span class="label">' + p.m + '</span><span>' + eiiRs(p.v) + '</span></div>').join('') + '<div class="sub-row"><span class="label"><b>Average (conservative)</b></span><span><b>' + eiiRs(x.iv) + '</b></span></div>' : '<div style="font-size:12px;color:var(--ink-soft);">Not enough earnings or cash-flow data.</div>')
+      + '<div style="font-weight:600;margin:10px 0 4px;font-size:12px;">Facts used</div><div style="font-size:11.5px;line-height:1.6;">EPS ' + f(r.eps, 2) + ' \u00b7 Book value ' + f(r.bookValue, 2) + ' \u00b7 P/E ' + f(r.pe) + '<br>ROCE 5y ' + f(r.roce5Y) + '% \u00b7 ROE 5y ' + f(r.roe5Y) + '% \u00b7 Debt/Equity ' + f(r.debtEquity, 2) + '<br>Sales growth 3y ' + f(r.salesGrowth3Y) + '% \u00b7 Profit growth 3y ' + f(r.profitGrowth3Y) + '%<br>Promoter holding ' + f(r.promoterHolding) + '% (' + escapeHtml(r.promoterSource || 'no source') + ') \u00b7 Pledge ' + (r.pledgedPct == null ? 'unverified' : f(r.pledgedPct) + '% (' + escapeHtml(r.pledgeSource || '') + ')') + '<br>Holding date ' + escapeHtml(r.holdingDate || '\u2014') + '</div>'
+      + '<div style="font-size:11.5px;margin-top:8px;"><b>Review / exit:</b> ' + escapeHtml(x.exit) + '.</div><button type="button" class="add-btn full-width" id="eiiClose" style="margin-top:12px;">Close</button></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if(e.target === m || e.target.id === 'eiiClose') m.remove(); });
+  }
+  async function eiiScan(){
+    if(eiiRunning) return; eiiRunning = true; eiiStopFlag = false;
+    const st = document.getElementById('eiiStatus'), say = t => { if(st) st.textContent = t; }, stop = document.getElementById('eiiStop'), btn = document.getElementById('eiiRun');
+    if(stop) stop.style.display = ''; if(btn) btn.disabled = true;
+    try{
+      say('Collecting the stock list\u2026');
+      const scope = document.getElementById('eiiScope').value;
+      const list = await meiUniverse(scope);
+      if(!list.length) throw new Error('nothing to scan yet. Add stocks to your holdings or watchlist, or pick a wider range');
+      eiiData = [];
+      const chunks = []; for(let k = 0; k < list.length; k += 3) chunks.push(list.slice(k, k + 3));
+      let ci = 0, done = 0, firstErr = '', shown = 0; const t0 = Date.now();
+      const worker = async () => {
+        while(ci < chunks.length && !eiiStopFlag){
+          const ch = chunks[ci++];
+          try{
+            const d = await buffettGet('/api/compounder-scan?mode=early&symbols=' + encodeURIComponent(ch.join(',')));
+            (d.results || []).forEach(r => { delete r.history; eiiData.push(r); });
+            if(!(d.results || []).length && !firstErr && (d.errors || [])[0]) firstErr = d.errors[0].symbol + ': ' + d.errors[0].error;
+          }catch(e){ if(!firstErr) firstErr = String(e && e.message || e); }
+          done++;
+          const rate = done / Math.max(0.05, (Date.now() - t0) / 60000), left = Math.round((chunks.length - done) / Math.max(rate, 0.1));
+          say('Fetching ' + Math.min(done * 3, list.length) + ' of ' + list.length + ' stocks, ' + eiiData.length + ' with data' + (chunks.length - done > 8 ? ' (about ' + left + ' min left)' : '') + '. Keep this screen open.');
+          if(eiiData.length - shown >= 25){ shown = eiiData.length; eiiRender(); }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      if(!eiiData.length) throw new Error('no stock returned data' + (firstErr ? ' (' + firstErr + ')' : ''));
+      say((eiiStopFlag ? 'Stopped. ' : '\u2713 Done. ') + eiiData.length + ' of ' + list.length + ' stocks had data. Live Yahoo Finance + NSE / Screener.in, ' + new Date().toLocaleString() + '.');
+      eiiRender();
+    }catch(e){ say('Scan unavailable: ' + (e && e.message || e)); }
+    finally{ eiiRunning = false; if(stop) stop.style.display = 'none'; if(btn) btn.disabled = false; }
+  }
+  (function eiiInit(){
+    const run = document.getElementById('eiiRun'); if(!run) return;
+    run.addEventListener('click', eiiScan);
+    document.getElementById('eiiStop').addEventListener('click', () => { eiiStopFlag = true; });
+    ['eiiMos', 'eiiMin', 'eiiSort', 'eiiSearch'].forEach(id => document.getElementById(id).addEventListener(id === 'eiiSearch' ? 'input' : 'change', eiiRender));
+    document.getElementById('eiiOut').addEventListener('click', e => { const tr = e.target.closest('.eii-row'); if(tr) eiiDetail(tr.dataset.i); });
+    eiiRender();
+  })();
+  // ---- Spend by month, date & item (person / category / Home India) + ledger PDF ----
+  function sfRange(){
+    const f = document.getElementById('sfFrom'), t = document.getElementById('sfTo');
+    if(f && !f.value) f.value = todayStr().slice(0, 8) + '01';
+    if(t && !t.value) t.value = todayStr();
+    return { from: f ? f.value : '', to: t ? t.value : '' };
+  }
+  function sfEntries(from, to){
+    const rows = [], inR = d => d && d >= from && d <= to, mapped = mappedCardIds();
+    const norm = c => c.emi ? 'EMI' : ((c.desc || '').replace(/\s+\u2014\s+installment\s+\d+\/\d+\s*$/i, '').trim() || 'No description');
+    const add = (date, group, label, amount, desc, src) => { amount = Number(amount) || 0; if(amount) rows.push({ date, group, label, key: group + ':' + String(label).toLowerCase(), amount, desc, src }); };
+    currentData().cards.forEach(c => {
+      if(!inR(c.date) || mapped.has(c.id)) return;
+      const d = norm(c);
+      add(c.date, 'Category', d, c.amount, 'Card' + (c.bank ? ' \u00b7 ' + c.bank : ''), 'Card');
+      if(c.spendFor === 'split') (c.splits || []).forEach(sp => { if(sp.name) add(c.date, 'Person', sp.name, sp.amount, d + ' (card split)', 'Card'); });
+      else if(c.returnable === 'returnable' && c.returnName) add(c.date, 'Person', c.returnName, c.amount, d + ' (card, returnable)', 'Card');
+    });
+    allTransactions().forEach(t => {
+      if(!inR(t.date)) return;
+      if(t.type === 'expense'){
+        const lb = t.label || 'Expense', sps = (t.returnSplits || []).filter(s => s.name);
+        add(t.date, 'Category', lb, t.amount, 'Budget', 'Budget');
+        sps.forEach(sp => add(t.date, 'Person', sp.name, sp.amount != null ? sp.amount : (sps.length === 1 ? t.amount : 0), lb + ' (budget split)', 'Budget'));
+        if(t.person && !sps.some(s => String(s.name).toLowerCase() === String(t.person).toLowerCase())) add(t.date, 'Person', t.person, t.amount, lb + ' (budget)', 'Budget');
+      } else if(t.type === 'lending' && t.person) add(t.date, 'Person', t.person, t.amount, 'Lent: ' + (t.label || ''), 'Budget');
+    });
+    homeSentList().forEach(h => { if(inR(h.date)) add(h.date, 'Home India', h.kind === 'home' ? 'India Home' : 'India Investment', h.aed, 'Sent to India (INR ' + Number(h.inr || 0).toFixed(2) + ')', 'Home'); });
+    return rows;
+  }
+  function sfRender(){
+    const out = document.getElementById('sfOut'), sel = document.getElementById('sfItem'); if(!out || !sel) return;
+    const { from, to } = sfRange();
+    if(from > to){ out.innerHTML = '<div class="empty">"From" date is after "To" date.</div>'; return; }
+    const rows = sfEntries(from, to);
+    const keys = {}; rows.forEach(r => { (keys[r.key] = keys[r.key] || { group: r.group, label: r.label, total: 0, n: 0 }); keys[r.key].total += r.amount; keys[r.key].n++; });
+    const cur = sel.value;
+    const opts = ['Person', 'Category', 'Home India'].map(g => { const ks = Object.keys(keys).filter(k => keys[k].group === g).sort((a, b) => keys[b].total - keys[a].total); return ks.length ? '<optgroup label="' + (g === 'Person' ? 'People' : g === 'Category' ? 'Categories' : 'Home India') + '">' + ks.map(k => '<option value="' + escapeHtml(k) + '">' + escapeHtml(keys[k].label) + '</option>').join('') + '</optgroup>' : ''; }).join('');
+    sel.innerHTML = '<option value="all">Everything (all categories and Home India)</option>' + opts;
+    sel.value = (cur === 'all' || keys[cur]) ? cur : 'all';
+    const pick = sel.value, m = v => privacyMode ? PRIVACY_MASK : fmt(v);
+    const use = pick === 'all' ? rows.filter(r => r.group !== 'Person') : rows.filter(r => r.key === pick);
+    const total = use.reduce((s, r) => s + r.amount, 0);
+    const byMonth = {}; use.forEach(r => { const k = r.date.slice(0, 7); (byMonth[k] = byMonth[k] || { t: 0, n: 0 }); byMonth[k].t += r.amount; byMonth[k].n++; });
+    const mk = Object.keys(byMonth).sort();
+    const th = 'padding:4px 6px;text-align:left;font-size:11px;color:var(--ink-soft);font-weight:600;', td = 'padding:4px 6px;font-size:12px;border-top:1px solid var(--line,#e5e5e5);';
+    const mLabel = k => { const a = k.split('-').map(Number); return new Date(a[0], a[1] - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+    const title = pick === 'all' ? 'Everything' : (keys[pick] ? keys[pick].label : pick);
+    let h = '<div style="font-weight:600;margin-bottom:6px;">' + escapeHtml(title) + ': ' + from + ' \u2192 ' + to + '</div><div class="report-grid"><div class="stat"><div class="num">' + m(total) + '</div><div class="label">total spent</div></div><div class="stat"><div class="num">' + use.length + '</div><div class="label">entries</div></div></div>';
+    h += '<div style="font-size:12px;font-weight:600;margin:12px 0 4px;">Month by month</div>' + (mk.length ? '<table style="width:100%;border-collapse:collapse;"><tr><td style="' + th + '">Month</td><td style="' + th + 'text-align:right;">Entries</td><td style="' + th + 'text-align:right;">Spent</td></tr>' + mk.map(k => '<tr><td style="' + td + '">' + mLabel(k) + '</td><td style="' + td + 'text-align:right;">' + byMonth[k].n + '</td><td style="' + td + 'text-align:right;font-weight:600;">' + m(byMonth[k].t) + '</td></tr>').join('') + '</table>' : '<div class="empty">Nothing in this range.</div>');
+    const days = use.slice().sort((a, b) => b.date.localeCompare(a.date));
+    h += '<div style="font-size:12px;font-weight:600;margin:12px 0 4px;">Date wise (newest first)</div>' + (days.length ? '<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;"><tr><td style="' + th + '">Date</td><td style="' + th + '">Details</td><td style="' + th + 'text-align:right;">Amount</td></tr>' + days.map(r => '<tr><td style="' + td + 'white-space:nowrap;">' + r.date + '</td><td style="' + td + '">' + escapeHtml((pick === 'all' ? r.label + ' \u00b7 ' : '') + r.desc) + '</td><td style="' + td + 'text-align:right;white-space:nowrap;">' + m(r.amount) + '</td></tr>').join('') + '</table></div>' : '<div class="empty">No entries.</div>');
+    const all = Object.keys(keys).sort((a, b) => keys[b].total - keys[a].total);
+    h += '<div style="font-size:12px;font-weight:600;margin:12px 0 4px;">Every person, category and Home India in this range</div><div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:4px;">People and categories overlap (a card tea shared with Sharmila appears under both), so do not add the groups together.</div><div style="max-height:300px;overflow:auto;"><table style="width:100%;border-collapse:collapse;"><tr><td style="' + th + '">Group</td><td style="' + th + '">Name</td><td style="' + th + 'text-align:right;">Spent</td></tr>' + all.map(k => '<tr><td style="' + td + '">' + keys[k].group + '</td><td style="' + td + '">' + escapeHtml(keys[k].label) + '</td><td style="' + td + 'text-align:right;">' + m(keys[k].total) + '</td></tr>').join('') + '</table></div>';
+    out.innerHTML = h;
+  }
+  function sfPdf(){
+    const { from, to } = sfRange(); if(from > to){ alert('"From" date is after "To" date.'); return; }
+    const scope = reportScopeVal(), { jsPDF } = window.jspdf, doc = new jsPDF();
+    const n2 = v => Number(v || 0).toFixed(2), cur = state.settings.currency;
+    let y = 18;
+    const head = t => { if(y > 255){ doc.addPage(); y = 18; } doc.setFontSize(13); doc.setTextColor(0); doc.text(t, 14, y); y += 4; };
+    const tbl = (h, body, extra) => { doc.autoTable(Object.assign({ startY: y, head: [h], body: body.length ? body : [h.map(() => '\u2014')], headStyles: { fillColor: [58, 90, 140] }, styles: { fontSize: 8.5 } }, extra || {})); y = doc.lastAutoTable.finalY + 12; };
+    doc.setFontSize(16); doc.text('Ledger Report: ' + from + ' to ' + to, 14, y); y += 6;
+    doc.setFontSize(9); doc.setTextColor(100); doc.text('Smart AI Assistant \u00b7 amounts in ' + cur + (scope ? ' (' + scope + ' view)' : '') + ' \u00b7 generated ' + new Date().toLocaleString(), 14, y); y += 10;
+    const r = computeReportData({ type: 'range', from, to }, scope);
+    head('1. Summary');
+    tbl(['Item', 'Amount'], [['Income', n2(r.income)], ['Expenses (budget)', n2(r.regularExpense)], ['Card spend', n2(r.cardTotalSpendAll)], ['Remittance sent', n2(r.remitSentTotal)], ['Net (income less outflow)', n2(r.income - r.regularExpense - r.cardTotalSpendAll - r.remitSentTotal)]]);
+    head('2. Resident Budget ledger');
+    let bal = computeOpeningBalance(from, scope), dr = 0, cr = 0;
+    const tx = scopedTransactions(scope).filter(t => t.date >= from && t.date <= to).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    const body = [[from, 'Opening balance', '', '', n2(bal)]];
+    tx.forEach(t => {
+      const a = Number(t.amount) || 0; let d = '', c = '';
+      if(t.type === 'income'){ c = n2(a); cr += a; bal += a; }
+      else if(t.type === 'borrowing'){ c = '(' + n2(a) + ')'; }
+      else { d = n2(a); dr += a; bal -= a; }
+      body.push([t.date, (t.label || t.type) + (t.person ? ' \u00b7 ' + t.person : '') + (t.type === 'borrowing' ? ' (borrowed, not income)' : ''), d, c, n2(bal)]);
+    });
+    body.push(['', 'Totals / closing balance', n2(dr), n2(cr), n2(bal)]);
+    tbl(['Date', 'Description', 'Debit', 'Credit', 'Balance'], body, { columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } } });
+    head('3. Card spend ledger');
+    const cards = sfEntries(from, to).filter(x => x.src === 'Card' && x.group === 'Category').sort((a, b) => a.date.localeCompare(b.date));
+    const ct = cards.reduce((s, x) => s + x.amount, 0);
+    tbl(['Date', 'Category', 'Card', 'Amount'], cards.map(x => [x.date, x.label, x.desc.replace(/^Card\s*\u00b7?\s*/, '') || 'Card', n2(x.amount)]).concat([['', 'Total', '', n2(ct)]]), { columnStyles: { 3: { halign: 'right' } } });
+    const hs = homeSentList().filter(x => x.date >= from && x.date <= to), sp = homeSpentList().filter(x => x.date >= from && x.date <= to);
+    [['home', '4. Home Country: INDIA HOME'], ['investment', '5. Home Country: INDIA INVESTMENT']].forEach(([k, ttl]) => {
+      head(ttl);
+      const s = hs.filter(x => x.kind === k).sort((a, b) => a.date.localeCompare(b.date)), e = sp.filter(x => x.kind === k).sort((a, b) => a.date.localeCompare(b.date));
+      const sa = s.reduce((t, x) => t + Number(x.aed || 0), 0), si = s.reduce((t, x) => t + Number(x.inr || 0), 0), ei = e.reduce((t, x) => t + Number(x.inr || 0), 0);
+      tbl(['Sent date', 'Sent amount (AED)', 'INR value', 'Split-up / used for'], s.map(x => [x.date, n2(x.aed), n2(x.inr), (x.splits || []).map(z => (z.name || z.label || z.note || '') + (z.amount != null ? ' ' + n2(z.amount) : '')).filter(Boolean).join('; ') || '\u2014']).concat([['Total sent', n2(sa), n2(si), '']]), { columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } } });
+      tbl(['Spent date', 'Spent on', 'INR'], e.map(x => [x.date, x.name || '\u2014', n2(x.inr)]).concat([['Total spent in India', '', n2(ei)]]), { columnStyles: { 2: { halign: 'right' } } });
+    });
+    const pick = document.getElementById('sfItem').value;
+    if(pick && pick !== 'all'){
+      const it = sfEntries(from, to).filter(x => x.key === pick).sort((a, b) => a.date.localeCompare(b.date));
+      head('6. ' + (it[0] ? it[0].label : 'Selected item') + ': date wise');
+      tbl(['Date', 'Details', 'Amount'], it.map(x => [x.date, x.desc, n2(x.amount)]).concat([['', 'Total', n2(it.reduce((s, x) => s + x.amount, 0))]]), { columnStyles: { 2: { halign: 'right' } } });
+    }
+    doc.save('ledger_' + from + '_to_' + to + '.pdf');
+  }
+  (function sfInit(){
+    const f = document.getElementById('sfFrom'); if(!f) return;
+    ['sfFrom', 'sfTo', 'sfItem'].forEach(id => document.getElementById(id).addEventListener('change', sfRender));
+    document.getElementById('sfPdfBtn').addEventListener('click', sfPdf);
+    document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setTimeout(sfRender, 60)));
+    try{ sfRender(); }catch(e){}
+  })();
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest ? e.target.closest('.glance-eye') : null; if(!b) return;
+    e.stopPropagation(); e.preventDefault();
+    const k = b.dataset.k, ov = glEye(), hiddenNow = ov[k] === 'hide' ? true : ov[k] === 'show' ? false : privacyMode;
+    ov[k] = hiddenNow ? 'show' : 'hide';
+    try{ localStorage.setItem('shb_glance_eye', JSON.stringify(ov)); }catch(err){}
+    renderGlanceCards();
+  }, true);
+
   let meiAutoDone = false;
   function ensureMei(){
     try{
@@ -20329,7 +20647,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.26.0', APP_VERSION_DATE = '27 Nov 2026';
+    const APP_VERSION = '1.27.0', APP_VERSION_DATE = '1 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
