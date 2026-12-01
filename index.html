@@ -3691,6 +3691,24 @@ allStocks=demo;render();
               </div>
             </div>
 
+            <div class="accordion" data-key="screen-daily" style="margin-top:12px;">
+              <button type="button" class="accordion-header"><span>📅 Daily Full-Market Shortlist (NSE + BSE)</span><span class="accordion-arrow">▸</span></button>
+              <div class="accordion-body">
+                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;">A Python scanner runs on GitHub every weekday at about 8:15 PM IST, after the NSE and BSE daily files are out. It scores every mainboard stock (SME, trade-for-trade and illiquid micro-caps are excluded) with the intrinsic-value model and saves a CSV that this panel reads. No scanning happens on your phone, so it opens instantly.</div>
+                <div id="dsStatus" style="font-size:11px;color:var(--ink-soft);margin-bottom:6px;"></div>
+                <div id="dsPick"></div>
+                <div class="add-row" style="margin:8px 0 6px;">
+                  <select id="dsMin" class="who-select"><option value="0">All scored</option><option value="60">Score 60+</option><option value="70" selected>Score 70+</option><option value="75">Score 75+</option><option value="85">Score 85+</option></select>
+                  <select id="dsSort" class="who-select"><option value="score">Highest score</option><option value="gap">Largest value gap</option><option value="quality">Best quality</option></select>
+                  <input type="text" id="dsSearch" placeholder="Symbol or company" style="flex:1;min-width:120px;">
+                </div>
+                <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-bottom:6px;"><input type="checkbox" id="dsHigh"> Only high-conviction (score 75+, pledge verified under 10%, gates passed)</label>
+                <div class="add-row" style="margin-bottom:6px;"><button type="button" class="add-btn" id="dsReload" style="flex:1;">🔄 Reload latest file</button><button type="button" class="add-btn ghost" id="dsDownload" style="flex:1;">⬇️ Download CSV</button></div>
+                <div id="dsOut" style="max-height:640px;overflow:auto;"></div>
+                <div style="font-size:10px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Accumulate zone = intrinsic value less a 30% margin of safety (zone is the 12% band below it). Exit / review zone = intrinsic value to 15% above it: a level to reassess, not a promise. Intrinsic value averages the Graham number, earnings power and a cautious cash-flow DCF. Free data can be incomplete (missing fields are flagged). Research shortlist only, not investment advice: verify filings first.</div>
+              </div>
+            </div>
+
             <div class="accordion" data-key="screen-track" style="margin-top:12px;">
               <button type="button" class="accordion-header"><span>📈 Signal Track Record</span><span class="accordion-arrow">▸</span></button>
               <div class="accordion-body">
@@ -13137,6 +13155,83 @@ allStocks=demo;render();
     renderGlanceCards();
   }, true);
 
+  // ---- Daily Full-Market Shortlist: reads data/daily_shortlist.csv produced by the GitHub Action ----
+  let dsRows = [], dsMeta = null;
+  function dsParseCsv(t){
+    const rows = []; let row = [], f = '', q = false;
+    t = t.replace(/^\uFEFF/, '');
+    for(let i = 0; i < t.length; i++){
+      const c = t[i];
+      if(q){ if(c === '"'){ if(t[i + 1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+      else if(c === '"') q = true;
+      else if(c === ','){ row.push(f); f = ''; }
+      else if(c === '\n'){ row.push(f); rows.push(row); row = []; f = ''; }
+      else if(c !== '\r') f += c;
+    }
+    if(f !== '' || row.length){ row.push(f); rows.push(row); }
+    const h = rows.shift() || [];
+    return rows.filter(r => r.length === h.length).map(r => { const o = {}; h.forEach((k, i) => { o[k] = r[i]; }); return o; });
+  }
+  const dsN = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+  async function dsLoad(){
+    const st = document.getElementById('dsStatus'); if(!st) return;
+    st.textContent = 'Loading the latest scan\u2026';
+    try{
+      const [c, m] = await Promise.all([fetch('/data/daily_shortlist.csv?t=' + Date.now(), { cache: 'no-store' }), fetch('/data/shortlist_meta.json?t=' + Date.now(), { cache: 'no-store' })]);
+      if(!c.ok) throw new Error('no scan file yet');
+      dsRows = dsParseCsv(await c.text()); dsMeta = m.ok ? await m.json() : null;
+      const mt = dsMeta || {};
+      st.innerHTML = '\u2713 Scan of <b>' + escapeHtml(mt.data_date || (dsRows[0] && dsRows[0].data_date) || '?') + '</b> (market close)' + (mt.generated_at ? ', generated ' + escapeHtml(mt.generated_at.replace('T', ' ')) + ' IST' : '') + '. '
+        + (mt.listed_in_universe ? mt.listed_in_universe + ' stocks in the NSE + BSE list, ' + mt.after_liquidity_filter + ' after the liquidity filter, ' + mt.scored + ' scored, ' + mt.high_conviction + ' high-conviction.' : dsRows.length + ' stocks scored.')
+        + ((mt.notes || []).length ? '<br>\u26a0\ufe0f ' + mt.notes.map(escapeHtml).join('; ') : '');
+    }catch(e){
+      dsRows = []; dsMeta = null;
+      st.textContent = 'No scan file found yet. The first run happens after 8:15 PM IST on the next weekday, or start it now from GitHub \u2192 Actions \u2192 "Daily full-market scan" \u2192 Run workflow.';
+    }
+    dsRender();
+  }
+  function dsRender(){
+    const out = document.getElementById('dsOut'), pk = document.getElementById('dsPick'); if(!out) return;
+    const t = dsMeta && dsMeta.top_pick;
+    pk.innerHTML = t ? '<div style="border:2px solid var(--invest,#0b7a4b);border-radius:12px;padding:10px 12px;margin-bottom:6px;"><div style="font-size:11px;color:var(--ink-soft);">\u2b50 Pick of the day: highest-scoring stock that passed every gate</div><div style="font-weight:700;font-size:15px;margin:2px 0;">' + escapeHtml(t.name) + ' <span style="color:var(--ink-soft);font-size:12px;">' + escapeHtml(t.symbol) + ' \u00b7 score ' + t.score + '/100</span></div>'
+      + '<div style="font-size:12.5px;line-height:1.7;">Price <b>' + eiiRs(dsN(t.price)) + '</b> \u00b7 Intrinsic value <b>' + eiiRs(dsN(t.intrinsic_value)) + '</b> (' + t.gap_pct + '% below value)<br>\ud83d\udfe2 Accumulate: <b>' + eiiRs(dsN(t.entry_low)) + ' \u2013 ' + eiiRs(dsN(t.entry_high)) + '</b> \u00b7 ' + escapeHtml(t.status) + '<br>\ud83d\udd34 Exit / review zone: <b>' + eiiRs(dsN(t.exit_low)) + ' \u2013 ' + eiiRs(dsN(t.exit_high)) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">Promoter ' + (t.promoter_pct === '' ? '\u2014' : t.promoter_pct + '%') + ' \u00b7 Pledge ' + (t.pledge_pct === '' ? 'unverified' : t.pledge_pct + '%') + '</span></div></div>'
+      : (dsRows.length ? '<div class="empty">No stock passed every gate today, so there is no pick of the day. The table below shows the closest candidates.</div>' : '');
+    const min = Number(document.getElementById('dsMin').value), sort = document.getElementById('dsSort').value, hi = document.getElementById('dsHigh').checked;
+    const q = (document.getElementById('dsSearch').value || '').toLowerCase();
+    let arr = dsRows.filter(r => (dsN(r.score) || 0) >= min && (!hi || r.high_conviction === 'yes') && (r.symbol + ' ' + r.name).toLowerCase().indexOf(q) >= 0);
+    arr.sort((a, b) => sort === 'gap' ? (dsN(b.value_gap_pct) == null ? -1e9 : dsN(b.value_gap_pct)) - (dsN(a.value_gap_pct) == null ? -1e9 : dsN(a.value_gap_pct)) : sort === 'quality' ? dsN(b.quality_score) - dsN(a.quality_score) : dsN(b.score) - dsN(a.score));
+    if(!arr.length){ out.innerHTML = dsRows.length ? '<div class="empty">No stock matches these filters.</div>' : ''; return; }
+    const th = 'padding:5px 6px;text-align:left;white-space:nowrap;font-size:11px;color:var(--ink-soft);font-weight:600;', td = 'padding:5px 6px;white-space:nowrap;font-size:12px;border-top:1px solid var(--line,#e5e5e5);vertical-align:top;';
+    out.innerHTML = '<table style="border-collapse:collapse;width:100%;min-width:900px;"><tr>' + ['#', 'Company', 'Score', 'Price', 'Intrinsic value', 'Gap', 'Accumulate zone', 'Exit / review zone', 'Status', 'Flags'].map(h => '<td style="' + th + '">' + h + '</td>').join('') + '</tr>'
+      + arr.slice(0, 200).map((r, i) => { const hc = r.high_conviction === 'yes', s = dsN(r.score);
+        return '<tr class="ds-row" data-s="' + escapeHtml(r.symbol) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(r.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(r.symbol) + (hc ? ' \u00b7 \u2b50' : '') + '</span></td><td style="' + td + 'font-weight:700;color:' + (hc ? 'var(--invest,#0b7a4b)' : s >= 60 ? '#b7791f' : 'var(--ink-soft)') + ';">' + r.score + '/100</td><td style="' + td + '">' + eiiRs(dsN(r.price)) + '</td><td style="' + td + '">' + eiiRs(dsN(r.intrinsic_value)) + '</td><td style="' + td + '">' + (dsN(r.value_gap_pct) == null ? '\u2014' : Math.round(dsN(r.value_gap_pct)) + '%') + '</td><td style="' + td + '">' + (dsN(r.entry_high) == null ? '\u2014' : eiiRs(dsN(r.entry_low)) + ' \u2013 ' + eiiRs(dsN(r.entry_high))) + '</td><td style="' + td + '">' + (dsN(r.exit_low) == null ? '\u2014' : eiiRs(dsN(r.exit_low)) + ' \u2013 ' + eiiRs(dsN(r.exit_high))) + '</td><td style="' + td + 'white-space:normal;min-width:150px;">' + escapeHtml(r.accumulation_status) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (r.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(r.flags || '\u2014') + '</td></tr>'; }).join('') + '</table>'
+      + (arr.length > 200 ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the top 200 of ' + arr.length + '. Raise the minimum score to narrow.</div>' : '');
+  }
+  function dsDetail(sym){
+    const r = dsRows.find(x => x.symbol === sym); if(!r) return;
+    const old = document.getElementById('dsModal'); if(old) old.remove();
+    const row = (l, v, m) => '<div class="sub-row"><span class="label">' + l + '</span><span>' + v + ' <span style="color:var(--ink-soft);font-size:11px;">/ ' + m + '</span></span></div>';
+    const m = document.createElement('div'); m.id = 'dsModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#222);border-radius:14px;max-width:460px;width:100%;padding:16px;max-height:90vh;overflow-y:auto;"><div style="font-weight:700;font-size:15px;">' + escapeHtml(r.name) + ' <span style="color:var(--ink-soft);font-size:12px;">' + escapeHtml(r.symbol) + '</span></div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">' + escapeHtml(r.sector || '') + ' \u00b7 score ' + r.score + '/100' + (r.gate ? ' \u00b7 gate: ' + (r.gate === 'exclude' ? 'excluded' : 'needs review') : '') + '</div>'
+      + row('Value', r.value_score, 30) + row('Quality', r.quality_score, 25) + row('Promoter integrity', r.promoter_score, 20) + row('Investor signals', r.investor_score, 10) + row('Trend', r.trend_score, 10) + row('Risk / data', r.risk_score, 5)
+      + '<div style="font-weight:600;margin:10px 0 4px;font-size:12px;">Intrinsic value methods</div><div style="font-size:12px;">' + escapeHtml(r.methods || 'not enough data') + '</div>'
+      + '<div style="font-weight:600;margin:10px 0 4px;font-size:12px;">Facts used</div><div style="font-size:11.5px;line-height:1.6;">Market cap \u20b9' + escapeHtml(r.market_cap_cr) + ' cr \u00b7 day turnover \u20b9' + escapeHtml(r.turnover_cr) + ' cr<br>ROCE ' + (r.roce || '\u2014') + '% \u00b7 ROE ' + (r.roe || '\u2014') + '% \u00b7 Debt/Equity ' + (r.debt_equity || '\u2014') + '<br>Promoter ' + (r.promoter_pct || '\u2014') + '% (' + escapeHtml(r.promoter_source || 'no source') + ') \u00b7 Pledge ' + (r.pledge_pct === '' ? 'unverified' : r.pledge_pct + '%') + '<br>Data date ' + escapeHtml(r.data_date) + '</div>'
+      + '<div style="font-size:11.5px;margin-top:8px;"><b>Review / exit:</b> reassess when the price reaches intrinsic value, or earlier if pledge rises, ROCE falls or cash flow turns negative.</div><button type="button" class="add-btn full-width" id="dsClose" style="margin-top:12px;">Close</button></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if(e.target === m || e.target.id === 'dsClose') m.remove(); });
+  }
+  (function dsInit(){
+    const o = document.getElementById('dsOut'); if(!o) return;
+    ['dsMin', 'dsSort'].forEach(id => document.getElementById(id).addEventListener('change', dsRender));
+    document.getElementById('dsHigh').addEventListener('change', dsRender);
+    document.getElementById('dsSearch').addEventListener('input', dsRender);
+    document.getElementById('dsReload').addEventListener('click', dsLoad);
+    document.getElementById('dsDownload').addEventListener('click', () => { const a = document.createElement('a'); a.href = '/data/daily_shortlist.csv?t=' + Date.now(); a.download = 'daily_shortlist.csv'; document.body.appendChild(a); a.click(); a.remove(); });
+    o.addEventListener('click', e => { const tr = e.target.closest('.ds-row'); if(tr) dsDetail(tr.dataset.s); });
+    dsLoad();
+  })();
+
   let meiAutoDone = false;
   function ensureMei(){
     try{
@@ -20647,7 +20742,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.27.0', APP_VERSION_DATE = '1 Dec 2026';
+    const APP_VERSION = '1.28.0', APP_VERSION_DATE = '1 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
