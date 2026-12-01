@@ -1,0 +1,17 @@
+{
+ "data_date": "2026-12-01",
+ "generated_at": "2026-12-01T17:44+05:30",
+ "listed_in_universe": 3946,
+ "after_liquidity_filter": 1666,
+ "scored": 793,
+ "high_conviction": 0,
+ "screener_checked": 121,
+ "filters": {
+  "min_market_cap_cr": 500.0,
+  "min_daily_turnover_cr": 1.0,
+  "margin_of_safety": 0.3
+ },
+ "top_pick": null,
+ "notes": [],
+ "sources": "NSE/BSE daily bhavcopy, Yahoo Finance, Screener.in. Research shortlist, not advice."
+}
