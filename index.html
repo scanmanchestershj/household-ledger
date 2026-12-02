@@ -3309,7 +3309,7 @@ html.dark-mode #mei .tag.bad{background:rgba(244,81,95,.2);color:#FFB3BA}
       </div>
       <div class="hscroll"><button type="button" id="meiScrL" aria-label="Scroll left">◀</button><input type="range" id="meiHSlider" min="0" max="0" value="0" step="1" aria-label="Drag to scroll table left or right"><button type="button" id="meiScrR" aria-label="Scroll right">▶</button></div>
       <div class="tablewrap" id="meiTableWrap">
-        <table><thead><tr><th>Company</th><th>Price</th><th>Intrinsic value</th><th>Score</th><th>Revenue CAGR</th><th>ROCE</th><th>Promoter</th><th>Pledged</th><th>Research status</th><th></th></tr></thead>
+        <table><thead><tr><th>#</th><th>Company</th><th>Score</th><th>Price</th><th>Intrinsic</th><th>Value gap</th><th>Research entry zone</th><th>Accumulation window</th><th>Flags</th><th>Revenue CAGR</th><th>ROCE</th><th>Promoter</th><th>Pledged</th><th></th></tr></thead>
         <tbody id="meiRows"><tr><td colspan="9" class="muted">Tap Rescan live data to fetch stocks.</td></tr></tbody></table>
       </div>
     </div>
@@ -3444,7 +3444,8 @@ function filtered(){
  .filter(s=>(exchange==="ALL"||s.exchange===exchange)&&num(s.marketCap)>=minCap&&s.score>=minScore)
  .sort((a,b)=>{const k=$("meiSort").value;return k==="growth"?((revG(b)||{v:-9999}).v-(revG(a)||{v:-9999}).v):k==="roce"?num(b.roce)-num(a.roce):k==="momentum"?num(b.momentum)-num(a.momentum):b.score-a.score;});
 }
-function meiIvCell(s){const e=meiEstimate(s);if(e.value){const p=num(s.price,NaN),d=Number.isFinite(p)?(e.value-p)/e.value*100:NaN;return "<strong>"+inr(e.value)+"</strong>"+(Number.isFinite(d)?'<br><span class="tag '+(d>=25?"":d>=0?"warn":"bad")+'" style="font-size:10px">'+Math.abs(d).toFixed(0)+"% "+(d>=0?"below":"above")+"</span>":"");}return e.loss?'<span class="muted">n/a (loss)</span>':(s._fundTried?'<span class="muted">n/a</span>':'<span class="muted">estimating\u2026</span>');}
+function meiIvCell(s){const e=meiEstimate(s);if(e.value)return "<strong>"+inr(e.value)+"</strong>";return e.loss?'<span class="muted">n/a (loss)</span>':(s._fundTried?'<span class="muted">n/a</span>':'<span class="muted">estimating\u2026</span>');}
+function meiZone(s){const e=meiEstimate(s);if(!e.value)return null;const p=num(s.price,NaN),hi=e.value*0.70,lo=hi*0.88;let acc;if(!(p>0))acc="Price missing";else if(p<=hi)acc="In the zone: stage in over 3-4 quarters only if gates hold";else if(p<=hi*1.15)acc="Near the zone: watch, "+((p/hi-1)*100).toFixed(0)+"% above it";else acc="Wait: price is "+((p/hi-1)*100).toFixed(0)+"% above the zone";return{iv:e.value,gap:p>0?(e.value-p)/p*100:null,lo,hi,acc};}
 let meiIvBusy=false;
 async function meiFillIV(list){if(meiIvBusy)return;const todo=list.filter(s=>{if(s._fundTried)return false;const e=meiEstimate(s);return !e.value&&!e.loss;});if(!todo.length)return;meiIvBusy=true;let i=0,changed=false;
  async function w(){while(i<todo.length){const s=todo[i++];s._fundTried=true;try{const r=await fetch("/api/compounder-scan?mode=fund&symbol="+encodeURIComponent(meiYsym(s)));const f=await r.json();if(!r.ok||f.error)continue;["eps","bookValue","pe","roe","earningsGrowth"].forEach(k=>{if(s[k]==null&&f[k]!=null)s[k]=f[k];});changed=true;}catch(e){}}}
@@ -3455,12 +3456,17 @@ function render(){
  if(pageStart>=total)pageStart=0;
  const size=pageSize===Infinity?Math.max(total,1):pageSize;
  const pageStocks=visibleStocks.slice(pageStart,pageStart+size);
- $("meiRows").innerHTML=total?pageStocks.map((s,i)=>`<tr>
+ $("meiRows").innerHTML=total?pageStocks.map((s,i)=>{const z=meiZone(s),gt=z&&z.gap!=null?(z.gap>0?"+":"")+z.gap.toFixed(0)+"%":"\u2014",gc=z&&z.gap!=null?(z.gap>=25?"#1e8449":z.gap>=0?"#b8860b":"#c0392b"):"inherit";
+ const info={sc:s.score+"/100",p:money(s.price),iv:z?inr(z.iv):"",gap:z&&z.gap!=null?gt:"",zone:z?inr(z.lo)+" \u2013 "+inr(z.hi):"",acc:z?z.acc:"",fl:classify(s)+(cleanPromoter(s)?", Clean promoter":""),ex:""};
+ return `<tr class="stock-row" data-symbol="${esc(meiYsym(s))}" data-name="${esc(s.name)}" data-info="${esc(JSON.stringify(info))}">
+ <td>${pageStart+i+1}</td>
  <td><strong>${esc(s.name)}</strong><br><span class="muted">${esc(s.symbol)} · ${esc(s.exchange)}</span></td>
- <td>${money(s.price)}</td><td>${meiIvCell(s)}</td><td class="score">${s.score}/100</td><td>${(r=>r?fmt(r.v,1)+'% <span class="muted" style="font-size:10px">'+r.l+'</span>':'—')(revG(s))}</td><td>${fmt(s.roce)}%</td>
- <td title="${esc(s.promoterSource||'')}">${s.promoterHolding==null?'—':fmt(s.promoterHolding,1)+'%'}</td><td title="${esc(s.pledgeSource||'not found')}">${s.pledgedPct==null?'<span class="muted">n/a</span>':'<span class="tag '+(s.pledgedPct>=25?'bad':s.pledgedPct>=5?'warn':'')+'">'+fmt(s.pledgedPct,1)+'%</span>'}</td>
+ <td class="score">${s.score}/100</td><td>${money(s.price)}</td><td>${meiIvCell(s)}</td>
+ <td style="font-weight:600;color:${gc}">${gt}</td><td>${z?inr(z.lo)+" \u2013 "+inr(z.hi):"\u2014"}</td><td style="white-space:normal;min-width:170px">${z?esc(z.acc):"\u2014"}</td>
  <td><span class="tag ${s.disqualified?"bad":s.score<65?"warn":""}">${esc(classify(s))}</span>${cleanPromoter(s)?' <span class="tag">\u2713 Clean promoter</span>':''}</td>
- <td><button data-stock="${esc(s.symbol)}">View</button></td></tr>`).join(""):'<tr><td colspan="10" class="muted">No companies match the current filters.</td></tr>';
+ <td>${(r=>r?fmt(r.v,1)+'% <span class="muted" style="font-size:10px">'+r.l+'</span>':'\u2014')(revG(s))}</td><td>${fmt(s.roce)}%</td>
+ <td title="${esc(s.promoterSource||'')}">${s.promoterHolding==null?'\u2014':fmt(s.promoterHolding,1)+'%'}</td><td title="${esc(s.pledgeSource||'not found')}">${s.pledgedPct==null?'<span class="muted">n/a</span>':'<span class="tag '+(s.pledgedPct>=25?'bad':s.pledgedPct>=5?'warn':'')+'">'+fmt(s.pledgedPct,1)+'%</span>'}</td>
+ <td><button data-stock="${esc(s.symbol)}">Chart</button></td></tr>`}).join(""):'<tr><td colspan="14" class="muted">No companies match the current filters.</td></tr>';
  try{meiFillIV(pageStocks);}catch(e){}
  $("meiResultCount").textContent=total?("Showing "+(pageStart+1)+"–"+(pageStart+pageStocks.length)+" of "+total):"0 results";
  document.querySelectorAll("#meiPager button").forEach(b=>{const k=b.dataset.pg;b.classList.toggle("on",(k==="all"&&pageSize===Infinity)||(String(pageSize)===k&&pageStart===0));if(k==="prev")b.disabled=pageSize===Infinity||pageStart<=0;if(k==="next")b.disabled=pageSize===Infinity||pageStart+size>=total;});
@@ -3476,7 +3482,7 @@ function render(){
  $("meiProviderNotice").innerHTML=NOLIVE()
  ?"<strong>No live data yet.</strong> Tap Rescan live data to fetch stocks."
  :"<strong>Live source:</strong> "+esc(sourceName)+". Updated: "+esc(lastStamp||new Date().toLocaleString())+". Some fields can be missing (they score 0). Promoter holding and pledge: "+allStocks.filter(x=>x.pledgedPct!=null).length+" of "+allStocks.length+" stocks had pledge data from free NSE / Screener.in filings; where it shows n/a, verify on the exchange site. Governance flags are not available.";
- $("meiRows").querySelectorAll("button[data-stock]").forEach(b=>b.addEventListener("click",()=>selectStock(b.dataset.stock)));
+ 
  if(selected){const fresh=allStocks.find(s=>s.symbol===selected.symbol);if(fresh)selectStock(fresh.symbol,false);}
 }
 function selectStock(symbol,scroll=true){
@@ -10889,20 +10895,13 @@ allStocks=demo;render();
     const box = document.getElementById(resultElId);
     if(!box) return;
     const scan = state.screenerScans && state.screenerScans[cacheKey];
-    if(!scan || !scan.results || !scan.results.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">No scan yet — tap "Rescan now" above.</div>'; return; }
-    const sorted = [...scan.results].sort((a, b) => {
-      const order = { 'Strong Buy': 0, 'Buy': 1, 'Neutral': 2, 'Sell': 3, 'Strong Sell': 4 };
-      const av = a.error ? 5 : (order[a.verdict] ?? 5);
-      const bv = b.error ? 5 : (order[b.verdict] ?? 5);
-      return av - bv;
-    });
-    const rows = sorted.map(r => {
-      if(r.error) return `<tr><td>${escapeHtml(r.name)}</td><td colspan="3" style="color:var(--ink-soft);font-size:11px;">${escapeHtml(r.error)}</td></tr>`;
-      const ee = computeEntryExitPrice(r);
-      const eeCell = renderEntryExitCell(ee);
-      return `<tr class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}"><td>${escapeHtml(r.name)}</td><td>${r.price != null ? r.price.toFixed(2) : '—'}</td><td style="text-align:right;">${eeCell}</td><td>${verdictBadge(r.verdict, { buy: r.buySignals, sell: r.sellSignals, total: r.totalSignals })}</td></tr>`;
-    }).join('');
-    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last scanned: ${scan.date} · E = suggested entry price, X = target exit price</div><table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table><div style="font-size:10px;color:var(--ink-soft);margin-top:8px;">Entry/exit are a formula-based buy zone and target (price vs its own 50-day average, target width scaled to the verdict) — not a guarantee. "Buy zone" means today's price is already at or near the suggested entry; "Wait for dip" means it's running above it.</div>`;
+    if(!scan || !scan.results || !scan.results.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">No scan yet \u2014 tap "Rescan now" above.</div>'; return; }
+    const order = { 'Strong Buy': 0, 'Buy': 1, 'Neutral': 2, 'Sell': 3, 'Strong Sell': 4 };
+    const good = scan.results.filter(r => !r.error).sort((a, b) => (order[a.verdict] ?? 5) - (order[b.verdict] ?? 5));
+    const bad = scan.results.filter(r => r.error);
+    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last scanned: ${scan.date}</div>` + suTable(good.map(r => suFromVerdict(r)))
+      + (bad.length ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">No data for: ${escapeHtml(bad.map(r => r.name || r.symbol).join(', '))}</div>` : '');
+    suWatch(resultElId, () => renderBatchResults(cacheKey, resultElId));
   }
   function renderStrongBuyList(){
     const box = document.getElementById('scrStrongBuyResult');
@@ -10914,9 +10913,9 @@ allStocks=demo;render();
       if(scan && scan.results) scan.results.forEach(r => { if(!r.error && r.verdict === 'Strong Buy') all.push(Object.assign({ source: label }, r)); });
     });
     try{ logSignals('strongbuy', all); }catch(e){}
-    if(!all.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">No Strong Buy signals yet today — run the scans above first.</div>'; return; }
-    const rows = all.map(r => `<tr class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}"><td>${escapeHtml(r.name)}</td><td>${r.price != null ? r.price.toFixed(2) : '—'}</td><td style="font-size:10px;color:var(--ink-soft);">${escapeHtml(r.source)}</td></tr>`).join('');
-    box.innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table>`;
+    if(!all.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">No Strong Buy signals yet today \u2014 run the scans above first.</div>'; return; }
+    box.innerHTML = suTable(all.map(r => suFromVerdict(r, [r.source])));
+    suWatch('scrStrongBuyResult', renderStrongBuyList);
   }
 
   // ---- Highly Undervalued (Dip Buy Candidates): a technical proxy for
@@ -10939,7 +10938,7 @@ allStocks=demo;render();
       const scan = scans[key];
       if(scan && scan.results) scan.results.forEach(r => {
         if(r.error || r.price == null || r.ma50 == null || r.rsi == null) return;
-        if(r.verdict === 'Strong Sell') return; // uniformly bad across every signal — more likely a real problem, not just a dip
+        if(r.verdict === 'Strong Sell') return; // uniformly bad across every signal \u2014 more likely a real problem, not just a dip
         const belowMa50Pct = ((r.ma50 - r.price) / r.ma50) * 100;
         const nearMa200 = r.ma200 == null || r.price > r.ma200 * 0.85;
         if(belowMa50Pct >= 7 && r.rsi < 40 && nearMa200){
@@ -10947,28 +10946,22 @@ allStocks=demo;render();
         }
       });
     });
-    if(!all.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">Nothing matches right now — run the scans above first, or the market hasn\'t pulled back enough today for this filter to trigger.</div>'; return; }
+    if(!all.length){ box.innerHTML = '<div class="empty" style="padding:8px 0;">Nothing matches right now \u2014 run the scans above first, or the market hasn\'t pulled back enough today for this filter to trigger.</div>'; return; }
     all.sort((a, b) => b.belowMa50Pct - a.belowMa50Pct);
-    const rows = all.map(r => `
-      <tr class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}">
-        <td>${escapeHtml(r.name)}</td>
-        <td>${r.price.toFixed(2)}</td>
-        <td style="color:#c0392b;">−${r.belowMa50Pct.toFixed(1)}% vs 50-SMA</td>
-        <td>RSI ${r.rsi.toFixed(0)}</td>
-        <td style="font-size:10px;color:var(--ink-soft);">${escapeHtml(r.source)}</td>
-      </tr>`).join('');
-    box.innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table>
-      <div style="font-size:10px;color:var(--ink-soft);margin-top:8px;">This is a technical read only (price vs its own averages + RSI) — it does not check fundamentals, promoter holding/pledge, or whether the fall is company-specific news rather than a broad market move. Cross-check today's index move and run each one through the Fundamentals tool before acting.</div>`;
+    box.innerHTML = suTable(all.map(r => suFromVerdict(r, ['\u2212' + r.belowMa50Pct.toFixed(1) + '% vs 50-SMA', 'RSI ' + r.rsi.toFixed(0), r.source])))
+      + '<div style="font-size:10px;color:var(--ink-soft);margin-top:8px;">The dip filter itself is a technical read only (price vs its own averages + RSI) \u2014 it does not check promoter holding/pledge or whether the fall is company-specific news. Use the intrinsic value and flags to judge quality.</div>';
+    suWatch('scrUndervaluedResult', renderUndervaluedList);
   }
 
-  // ---- Intrinsic value on every screener list (Holdings, Watchlist, UAE, Strong Buy, Dip Buy, Earnings,
-  // Early Compounder, Multibagger Blueprint, Monthly Split). Same method as the Stock research dashboard:
-  // the average of the Graham number, the Graham growth formula and a justified price-to-book value, from
-  // Yahoo's trailing EPS / book value / ROE / earnings growth. Looked up lazily, cached in this browser for 24h. ----
-  const IV_KEY = 'ivCacheV1', IV_TTL = 24 * 36e5;
-  const IV_BOXES = ['scrHoldingsResult', 'scrCustomResult', 'scrUaeResult', 'scrStrongBuyResult', 'scrUndervaluedResult', 'scrEarningsResult', 'scrCompResult', 'scrBpResult', 'msResult'];
+  // ---- Shared stock table for every Investment Screener list + intrinsic value lookup ----
+  // Columns everywhere: # | Company | Score | Price | Intrinsic | Value gap | Research entry zone | Accumulation window | Flags.
+  // Intrinsic value (when a list has none of its own) is the same estimate as the Stock research dashboard: the average of
+  // the Graham number, the Graham growth formula and a justified price-to-book value, from Yahoo's trailing EPS, book value,
+  // ROE and earnings growth. It is looked up lazily and kept in this browser for 24h. Tapping any row opens its chart. ----
+  const IV_KEY = 'ivCacheV1', IV_TTL = 24 * 36e5, SU_MOS = 0.30;
+  const IV_BOXES = ['msResult'];
   let ivCache = {}; try{ ivCache = JSON.parse(localStorage.getItem(IV_KEY) || '{}') || {}; }catch(e){ ivCache = {}; }
-  const ivQueue = [], ivBusy = {}; let ivActive = 0, ivTimer = null;
+  const ivQueue = [], ivBusy = {}; let ivActive = 0, ivTimer = null, ivFull = false;
   const ivFresh = sym => { const c = ivCache[sym]; return !!(c && Date.now() - c.t < IV_TTL); };
   function ivSave(){ try{ const now = Date.now(); Object.keys(ivCache).forEach(k => { if(now - ivCache[k].t > 3 * IV_TTL) delete ivCache[k]; }); localStorage.setItem(IV_KEY, JSON.stringify(ivCache)); }catch(e){} }
   function ivEstimate(f){
@@ -10992,32 +10985,36 @@ allStocks=demo;render();
           const e = ivEstimate(f);
           ivCache[sym] = { v: e.v != null ? Math.round(e.v * 100) / 100 : null, why: e.loss ? 'loss' : (e.none ? 'nodata' : ''), t: Date.now() };
         }catch(e){ ivCache[sym] = { v: null, why: 'err', t: Date.now() - IV_TTL + 10 * 60 * 1000 }; } // failed lookups are retried after 10 minutes
-        ivActive--; delete ivBusy[sym]; ivSave(); ivSchedule(); ivPump();
+        ivActive--; delete ivBusy[sym]; ivSave(); ivSchedule(true); ivPump();
       })();
     }
+  }
+  function ivSchedule(full){
+    if(full) ivFull = true;
+    if(ivTimer) return;
+    ivTimer = setTimeout(() => { ivTimer = null; const f = ivFull; ivFull = false; try{ ivDecorate(); }catch(e){} if(f){ try{ suRefresh(); }catch(e){} } }, 500);
   }
   function ivPrices(){
     const out = {}, sc = state.screenerScans || {};
     const put = r => { if(r && r.symbol && r.price > 0 && !out[r.symbol]) out[r.symbol] = Number(r.price); };
-    ['holdings', 'custom', 'uae', 'buffett', 'blueprint'].forEach(k => ((sc[k] && sc[k].results) || []).forEach(put));
+    ['holdings', 'custom', 'uaeindex', 'buffett', 'blueprint'].forEach(k => ((sc[k] && sc[k].results) || []).forEach(put));
     ((sc.toppicks && sc.toppicks.picks) || []).forEach(put); ((sc.compounder && sc.compounder.picks) || []).forEach(put); ((sc.market && sc.market.picks) || []).forEach(put);
     return out;
   }
+  // small "intrinsic value" line, used only where a list is not a table (Monthly Investment Split)
   function ivHtml(sym, prices){
     const c = ivCache[sym];
     if(!ivFresh(sym)) return '<span>Intrinsic value: estimating\u2026</span>';
     if(c.v == null) return '<span>Intrinsic value: ' + (c.why === 'loss' ? 'n/a (no positive earnings)' : 'not enough data') + '</span>';
-    const cur = /\.(NS|BO)$/.test(sym) ? '\u20b9' : '', p = prices[sym];
-    let tail = '';
-    if(p > 0){ const d = (c.v - p) / c.v * 100, col = d >= 25 ? '#1e8449' : d >= 0 ? '#b8860b' : '#c0392b'; tail = ' \u00b7 <span style="color:' + col + ';font-weight:600;">' + Math.abs(d).toFixed(0) + '% ' + (d >= 0 ? 'below' : 'above') + ' value</span>'; }
-    return 'Intrinsic value <b>' + cur + c.v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</b>' + tail;
+    const p = prices[sym]; let tail = '';
+    if(p > 0){ const d = (c.v - p) / p * 100, col = d >= 25 ? '#1e8449' : d >= 0 ? '#b8860b' : '#c0392b'; tail = ' \u00b7 value gap <span style="color:' + col + ';font-weight:600;">' + (d > 0 ? '+' : '') + d.toFixed(0) + '%</span>'; }
+    return 'Intrinsic value <b>' + suRs(c.v, sym) + '</b>' + tail;
   }
   function ivDecorate(){
-    ivTimer = null;
     const prices = ivPrices();
     IV_BOXES.forEach(id => {
       const box = document.getElementById(id); if(!box) return;
-      box.querySelectorAll('.stock-row[data-symbol], .sh-row[data-symbol]').forEach(row => {
+      box.querySelectorAll('.stock-row[data-symbol]').forEach(row => {
         const sym = row.getAttribute('data-symbol'); if(!sym) return;
         let line = row.querySelector('.iv-line');
         if(!line){
@@ -11031,11 +11028,99 @@ allStocks=demo;render();
     });
     ivPump();
   }
-  function ivSchedule(){ if(!ivTimer) ivTimer = setTimeout(ivDecorate, 300); }
   try{
-    new MutationObserver(muts => { if(muts.some(m => !(m.target && m.target.closest && m.target.closest('.iv-line')))) ivSchedule(); }).observe(document.body, { childList: true, subtree: true });
-    ivSchedule();
+    new MutationObserver(muts => { if(muts.some(m => m.target && m.target.closest && m.target.closest('#msResult') && !m.target.closest('.iv-line'))) ivSchedule(false); }).observe(document.body, { childList: true, subtree: true });
+    ivSchedule(false);
   }catch(e){}
+
+  // IndexedDB key-value store for big saved scans (too large for localStorage / synced app data)
+  const bigStore = {
+    _db: null,
+    open(){ return this._db || (this._db = new Promise((res, rej) => { const q = indexedDB.open('smarthomebudget-big', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); },
+    async get(k){ try{ const db = await this.open(); return await new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); }catch(e){ return null; } },
+    async set(k, v){ try{ const db = await this.open(); return await new Promise(res => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(true); tx.onerror = () => res(false); }); }catch(e){ return false; } }
+  };
+
+  const suN = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  function suRs(v, sym){
+    if(v == null) return '\u2014';
+    const cur = /\.AE$/.test(sym || '') ? 'AED ' : ((!sym || /\.(NS|BO)$/.test(sym)) ? '\u20b9' : '');
+    return cur + Number(v).toLocaleString('en-IN', { maximumFractionDigits: v >= 100 ? 0 : 2 });
+  }
+  function suIvOf(x){
+    let v = suN(x.intrinsic); if(v == null) v = suN(x.iv);
+    if(v != null && v <= 0) v = null;
+    if(v == null && x.symbol){
+      if(ivFresh(x.symbol)) v = ivCache[x.symbol].v;
+      else if(!ivBusy[x.symbol]){ ivBusy[x.symbol] = 1; ivQueue.push(x.symbol); }
+    }
+    return v;
+  }
+  function suAcc(price, hi){
+    if(!(price > 0) || hi == null) return 'Value data missing';
+    if(price <= hi) return 'In the zone: stage in over 3-4 quarters only if gates hold';
+    if(price <= hi * 1.15) return 'Near the zone: watch, ' + ((price / hi - 1) * 100).toFixed(0) + '% above it';
+    return 'Wait: price is ' + ((price / hi - 1) * 100).toFixed(0) + '% above the zone';
+  }
+  const suRegistry = {};
+  function suWatch(boxId, fn){ suRegistry[boxId] = fn; }
+  function suRefresh(){ Object.keys(suRegistry).forEach(id => { if(document.getElementById(id)){ try{ suRegistry[id](); }catch(e){} } }); }
+  function suTable(rows, opts){
+    opts = opts || {};
+    const th = 'padding:5px 6px;text-align:left;white-space:nowrap;font-size:11px;color:var(--ink-soft);font-weight:600;', td = 'padding:5px 6px;font-size:12px;border-top:1px solid var(--line,#e5e5e5);vertical-align:top;';
+    const max = opts.max || 200, list = rows.slice(0, max);
+    const body = list.map((x, i) => {
+      const sym = x.symbol || '', price = suN(x.price) != null ? Number(x.price) : null, c = sym ? ivCache[sym] : null;
+      const iv = suIvOf(x), pend = iv == null && !!sym && !(c && ivFresh(sym));
+      const gap = (iv != null && price > 0) ? (iv - price) / price * 100 : null;
+      let eLo = null, eHi = null, acc = '';
+      if(x.entryHigh != null || x.entryLow != null){ eLo = x.entryLow; eHi = x.entryHigh; acc = x.acc || ''; }
+      else if(iv != null){ eHi = iv * (1 - SU_MOS); eLo = eHi * 0.88; acc = suAcc(price, eHi) + (x.accExtra ? ' \u00b7 ' + x.accExtra : ''); }
+      else if(x.fallback){ eLo = x.fallback.entryLow; eHi = x.fallback.entryHigh; acc = x.fallback.acc || ''; }
+      else acc = pend ? 'Estimating value\u2026' : 'Value data missing';
+      const zone = (eLo != null && eHi != null) ? suRs(eLo, sym) + ' \u2013 ' + suRs(eHi, sym) : (eHi != null ? '\u2264 ' + suRs(eHi, sym) : '\u2014');
+      const scoreTxt = x.score != null ? x.score + '/100' : (x.scoreText || '\u2014');
+      const col = x.score != null ? (x.score >= 75 ? 'var(--invest,#0b7a4b)' : x.score >= 60 ? '#b7791f' : 'var(--ink-soft)') : 'var(--ink-soft)';
+      const gapTxt = gap == null ? (pend ? '\u2026' : '\u2014') : (gap > 0 ? '+' : '') + gap.toFixed(0) + '%';
+      const gcol = gap == null ? 'var(--ink-soft)' : gap >= 25 ? '#1e8449' : gap >= 0 ? '#b8860b' : '#c0392b';
+      const ivTxt = iv != null ? suRs(iv, sym) : (pend ? 'estimating\u2026' : '\u2014');
+      const flags = (x.flags || []).filter(Boolean).join(', ');
+      const info = { sc: scoreTxt === '\u2014' ? '' : scoreTxt, p: price != null ? suRs(price, sym) : '', iv: iv != null ? suRs(iv, sym) : '', gap: gap != null ? gapTxt : '', zone: zone === '\u2014' ? '' : zone, acc: acc, fl: flags, ex: x.extra || '' };
+      const attrs = sym ? ' class="stock-row" data-symbol="' + escapeHtml(sym) + '" data-name="' + escapeHtml(x.name || sym) + '" data-info="' + escapeHtml(JSON.stringify(info)) + '"' : '';
+      return '<tr' + attrs + '><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + 'min-width:130px;"><b>' + escapeHtml(x.name || sym) + '</b>' + (sym ? '<br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(sym) + (x.sub ? ' \u00b7 ' + escapeHtml(x.sub) : '') + '</span>' : '') + '</td>'
+        + '<td style="' + td + 'white-space:nowrap;font-weight:700;color:' + col + ';">' + escapeHtml(scoreTxt) + '</td>'
+        + '<td style="' + td + 'white-space:nowrap;">' + (price != null ? suRs(price, sym) : '\u2014') + '</td>'
+        + '<td style="' + td + 'white-space:nowrap;">' + escapeHtml(ivTxt) + '</td>'
+        + '<td style="' + td + 'white-space:nowrap;font-weight:600;color:' + gcol + ';">' + gapTxt + '</td>'
+        + '<td style="' + td + 'white-space:nowrap;">' + zone + '</td>'
+        + '<td style="' + td + 'min-width:170px;">' + escapeHtml(acc) + '</td>'
+        + '<td style="' + td + 'min-width:120px;color:var(--ink-soft);">' + (escapeHtml(flags) || '\u2014') + '</td></tr>';
+    }).join('');
+    ivPump();
+    return '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;min-width:820px;"><tr>' + ['#', 'Company', 'Score', 'Price', 'Intrinsic', 'Value gap', 'Research entry zone', 'Accumulation window', 'Flags'].map(h => '<td style="' + th + '">' + h + '</td>').join('') + '</tr>' + body + '</table></div>'
+      + (rows.length > max ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the first ' + max + ' of ' + rows.length + '.</div>' : '')
+      + '<div style="font-size:10px;color:var(--ink-soft);margin-top:6px;line-height:1.5;">Intrinsic = a rough estimate (Graham number, Graham growth formula and justified price-to-book, averaged) unless the list has its own value. Value gap = how far the price is below (+) or above (\u2212) it. Entry zone = intrinsic value less a ' + Math.round(SU_MOS * 100) + '% margin of safety (12% band), or the list\u2019s own technical levels when no value is available. Tap a stock for its chart.</div>';
+  }
+  function suFromVerdict(r, extra){
+    const ee = computeEntryExitPrice(r), vname = r.verdict ? (r.verdict === 'Neutral' ? 'Hold' : r.verdict) : null;
+    const x = { symbol: r.symbol, name: r.name, price: r.price, scoreText: vname, flags: (vname ? [vname] : []).concat(extra || []) };
+    if(ee){
+      if(ee.mode === 'plan') x.fallback = { entryLow: ee.entryLow, entryHigh: ee.entry, acc: (ee.setup || 'Buy zone') + ' (technical)' };
+      else if(ee.mode === 'wait') x.fallback = { entryLow: null, entryHigh: ee.entry, acc: 'Wait for a dip to about ' + suRs(ee.entry, r.symbol) + ' (technical)' };
+      else if(ee.mode === 'avoid') x.fallback = { entryLow: null, entryHigh: null, acc: 'Not a buy yet (technical)' };
+      else x.fallback = { entryLow: null, entryHigh: ee.entry, acc: (ee.bearish ? 'Not a buy' : (ee.canBuyNow ? 'Buy zone' : 'Wait for a dip')) + ' (technical)' };
+      if(ee.exit != null) x.extra = 'Technical target ' + suRs(ee.exit, r.symbol) + (ee.stop != null ? ', stop ' + suRs(ee.stop, r.symbol) : '');
+    }
+    return x;
+  }
+  function renderStockChartValue(infoStr){
+    const el = document.getElementById('stockChartValue'); if(!el) return;
+    let i = null; try{ i = infoStr ? JSON.parse(infoStr) : null; }catch(e){ i = null; }
+    if(!i){ el.innerHTML = ''; return; }
+    const row = (l, v) => v ? '<div class="sub-row"><span class="label">' + l + '</span><span style="text-align:right;">' + escapeHtml(v) + '</span></div>' : '';
+    el.innerHTML = '<div style="font-weight:600;font-size:12px;margin-bottom:4px;">Value check</div>' + row('Score', i.sc) + row('Price', i.p) + row('Intrinsic value', i.iv) + row('Value gap', i.gap) + row('Research entry zone', i.zone) + row('Accumulation window', i.acc) + row('Flags', i.fl)
+      + (i.ex ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:4px;line-height:1.5;">' + escapeHtml(i.ex) + '</div>' : '');
+  }
 
   // ---- Screener export: CSV download + WhatsApp share, same pattern used
   // by the Budget tab's transaction export/share (csvEscape / openWhatsAppShare). ----
@@ -11877,6 +11962,7 @@ allStocks=demo;render();
         <div id="stockChartArea" style="width:100%;min-height:180px;"></div>
         <div id="stockChartStatus" style="font-size:11px;color:var(--ink-soft);margin-top:6px;"></div>
         <div id="stockChartBlueprint" style="margin-top:12px;"></div>
+        <div id="stockChartValue" style="margin-top:12px;"></div>
         <div id="stockChartAction" style="margin-top:12px;"></div>
         <div id="stockChartPlaybook" style="margin-top:12px;"></div>
         <div id="stockChartScoreBreakdown" style="margin-top:12px;"></div>
@@ -11936,9 +12022,9 @@ allStocks=demo;render();
 
   document.addEventListener('click', (e) => {
     const row = e.target.closest('.stock-row');
-    if(row && row.dataset.symbol){ openStockChartModal(row.dataset.symbol, row.dataset.name); return; }
+    if(row && row.dataset.symbol){ openStockChartModal(row.dataset.symbol, row.dataset.name); renderStockChartValue(row.dataset.info || ''); return; }
     const btn = e.target.closest('.stock-chart-open');
-    if(btn && btn.dataset.symbol){ openStockChartModal(btn.dataset.symbol, btn.dataset.name); }
+    if(btn && btn.dataset.symbol){ openStockChartModal(btn.dataset.symbol, btn.dataset.name); renderStockChartValue(''); }
   });
 
   // Curated list of the largest DFM General Index / FTSE ADX General Index
@@ -12165,14 +12251,20 @@ allStocks=demo;render();
     return `<span style="font-size:10.5px;">Buy ${f(lo)}\u2013${f(hi)} \u2192 T ${f(r.trimAt)}</span><br><span style="font-size:10px;color:#c0392b;">Stop ${f(r.reviewStop)}</span> <span style="font-size:10px;color:var(--ink-soft);">Exit ${f(r.exitAt)}</span><br><span style="font-size:9.5px;font-weight:600;color:${z[1]};">${z[0]}</span>`;
   }
   function buffettTableHtml(rows){
-    const f = v => v != null ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '\u2014';
-    const body = rows.map(r => {
-      if(r.error) return `<tr><td>${escapeHtml(r.name || r.symbol)}</td><td colspan="3" style="color:var(--ink-soft);font-size:11px;">${escapeHtml(r.error)}</td></tr>`;
-      const cap = r.cap && BUFFETT_CAPS[r.cap] ? ` <span style="font-size:9px;color:var(--ink-soft);border:1px solid var(--line);border-radius:6px;padding:0 4px;">${BUFFETT_CAPS[r.cap]}</span>` : '';
-      const vb = r.verdict ? verdictBadge(r.verdict, { buy: r.buySignals, sell: r.sellSignals, total: r.totalSignals }) : '<span style="color:var(--ink-soft);font-size:11px;">\u2014</span>';
-      return `<tr class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}"><td>${escapeHtml(r.name)}${cap}<br><span style="font-size:9.5px;color:var(--ink-soft);">Score ${r.score}/100 \u00b7 Value \u20b9${f(r.intrinsic)} \u00b7 MoS ${r.mosPct}%${r.industry ? ' \u00b7 ' + escapeHtml(r.industry) : ''}</span></td><td>${r.price != null ? Number(r.price).toFixed(2) : '\u2014'}</td><td style="text-align:right;">${buffettEntryExitCell(r)}</td><td>${vb}</td></tr>`;
-    }).join('');
-    return `<table style="width:100%;font-size:12px;border-collapse:collapse;">${body}</table><div style="font-size:10px;color:var(--ink-soft);margin-top:8px;">Buy = the 3-part entry range (25% / 33% / 40% below value), T = trim level (90% of value), Exit = full value, Stop = thesis review level. The right-hand badge is today's technical verdict. Tap a row for the chart and playbook.</div>`;
+    const list = rows.filter(r => !r.error).map(r => {
+      const tr = (r.entryTranches || []).filter(x => x != null), z = BUFFETT_ZONES[r.zone] || BUFFETT_ZONES.NONE, fl = [];
+      if(r.verdict) fl.push(r.verdict === 'Neutral' ? 'Hold' : r.verdict);
+      if(r.mosPct != null) fl.push('MoS ' + r.mosPct + '%');
+      if(r.cap && BUFFETT_CAPS[r.cap]) fl.push(BUFFETT_CAPS[r.cap]);
+      if(r.industry) fl.push(r.industry);
+      return { symbol: r.symbol, name: r.name, price: r.price, score: r.score, intrinsic: r.intrinsic,
+        entryLow: tr.length ? Math.min.apply(null, tr) : null, entryHigh: tr.length ? Math.max.apply(null, tr) : null,
+        acc: z[0] + (r.trimAt != null ? ' \u00b7 trim ' + suRs(r.trimAt, r.symbol) + ', exit ' + suRs(r.exitAt, r.symbol) + ', review stop ' + suRs(r.reviewStop, r.symbol) : ''),
+        flags: fl, extra: 'Buy = the 3-part entry range (25% / 33% / 40% below value); trim at 90% of value; exit at full value; stop = thesis review level.' };
+    });
+    const errs = rows.filter(r => r.error);
+    return suTable(list) + (errs.length ? '<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">No data for: ' + escapeHtml(errs.map(r => r.name || r.symbol).join(', ')) + '</div>' : '')
+      + '<div style="font-size:10px;color:var(--ink-soft);margin-top:4px;">Entry zone = the 3-part Buffett entry range (25% / 33% / 40% below value). Accumulation window shows the zone with the trim, exit and review-stop levels.</div>';
   }
   function renderBuffettResults(){
     const box = document.getElementById('scrBuffettResult');
@@ -12354,16 +12446,19 @@ allStocks=demo;render();
     const s = state.screenerScans && state.screenerScans.earnings;
     if(!s){ box.innerHTML = '<div class="empty" style="padding:8px 0;">Open this section or tap "Refresh dates".</div>'; return; }
     const fmt = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const prices = ivPrices();
     const up = (s.rows || []).filter(r => r.date && r.daysAway >= 0).sort((a, b) => a.daysAway - b.daysAway);
-    const rows = up.map(r => {
-      const soon = r.daysAway <= 7;
-      const when = r.daysAway === 0 ? 'today' : (r.daysAway === 1 ? 'tomorrow' : `in ${r.daysAway} days`);
-      return `<div class="sh-row" data-symbol="${escapeHtml(r.symbol || '')}" style="padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;"><b>${escapeHtml(r.name)}</b> <span style="font-size:10px;color:var(--ink-soft);">${escapeHtml((r.tags || []).join(' \u00b7 '))}</span><br>${fmt(r.date)}${r.estimate ? ' (estimate)' : ''} \u00b7 <span style="font-weight:600;color:${soon ? '#c0392b' : 'var(--ink-soft)'};">${soon ? '\u26a0\ufe0f ' : ''}${when}</span>${soon ? '<div style="font-size:10.5px;color:#c0392b;">Results are close \u2014 avoid adding fresh money until they are out; review your stop.</div>' : ''}</div>`;
-    }).join('');
+    const list = up.map(r => {
+      const soon = r.daysAway <= 7, when = r.daysAway === 0 ? 'today' : (r.daysAway === 1 ? 'tomorrow' : 'in ' + r.daysAway + ' days');
+      return { symbol: r.symbol, name: r.name, price: prices[r.symbol] != null ? prices[r.symbol] : null,
+        flags: [(soon ? '\u26a0\ufe0f ' : '') + 'Results ' + fmt(r.date) + (r.estimate ? ' (estimate)' : '') + ', ' + when].concat(r.tags || []),
+        extra: soon ? 'Results are close: avoid adding fresh money right before the announcement unless you accept the gap risk.' : '' };
+    });
     const none = (s.rows || []).filter(r => !r.date || r.daysAway < 0).map(r => r.name);
     box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Updated ${s.date} \u00b7 ${(s.rows || []).length} stocks checked</div>`
-      + (rows || '<div class="empty" style="padding:6px 0;">No upcoming results dates found.</div>')
+      + (list.length ? suTable(list) : '<div class="empty" style="padding:6px 0;">No upcoming results dates found.</div>')
       + (none.length ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">No date available from the data source for: ${escapeHtml(none.join(', '))}. Check the company's BSE/NSE announcements.</div>` : '');
+    suWatch('scrEarningsResult', renderEarnings);
   }
   async function ensureEarnings(force){
     const statusEl = document.getElementById('scrEarningsStatus');
@@ -12682,8 +12777,10 @@ allStocks=demo;render();
     const c = state.screenerScans && state.screenerScans.compounder;
     if(!c){ box.innerHTML = '<div class="empty" style="padding:8px 0;">Not run yet. Tap "Run scan".</div>'; return; }
     const f1 = v => v == null ? '\u2014' : v.toFixed(1);
-    const cards = c.picks.map((r, i) => `<div class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e5e5);"><div style="display:flex;justify-content:space-between;gap:8px;"><div><b>${i + 1}. ${escapeHtml(r.name)}</b><br><span style="font-size:10px;color:var(--ink-soft);">${escapeHtml(BUFFETT_CAPS[r.cap] || '')} cap \u00b7 \u20b9${r.price.toFixed(2)}</span></div><div style="font-weight:700;">${r.score}<span style="font-size:10px;color:var(--ink-soft);">/100</span></div></div><div style="font-size:11px;color:var(--ink-soft);margin-top:3px;">ROCE ${f1(r.roce)}% \u00b7 D/E ${r.de == null ? '\u2014' : r.de.toFixed(2)} \u00b7 Sales ${f1(r.salesG)}%/yr \u00b7 Profit ${f1(r.profitG)}%/yr${r.fcfPositive ? ' \u00b7 FCF positive' : ''}${r.insiders != null ? ' \u00b7 Insiders ' + r.insiders.toFixed(0) + '%' : ''}</div></div>`).join('');
-    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Scanned ${c.date}: ${c.ok} of ${c.universe} Midcap/Smallcap stocks had usable data; ${c.picks.length} passed all four gates${c.picks.length ? '' : '.'}</div>` + (cards || '<div class="empty" style="padding:8px 0;">No stock passed every gate today.</div>');
+    const rows = c.picks.map(r => ({ symbol: r.symbol, name: r.name, price: r.price, score: r.score,
+      flags: [BUFFETT_CAPS[r.cap] ? BUFFETT_CAPS[r.cap] + ' cap' : '', 'ROCE ' + f1(r.roce) + '%', 'D/E ' + (r.de == null ? '\u2014' : r.de.toFixed(2)), 'Sales ' + f1(r.salesG) + '%/yr', 'Profit ' + f1(r.profitG) + '%/yr', r.fcfPositive ? 'FCF positive' : '', r.insiders != null ? 'Insiders ' + r.insiders.toFixed(0) + '%' : ''] }));
+    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Scanned ${c.date}: ${c.ok} of ${c.universe} Midcap/Smallcap stocks had usable data; ${c.picks.length} passed all four gates${c.picks.length ? '' : '.'}</div>` + (rows.length ? suTable(rows) : '<div class="empty" style="padding:8px 0;">No stock passed every gate today.</div>');
+    suWatch('scrCompResult', renderCompounder);
   }
   let compRunning = false;
   async function runCompounder(){
@@ -12762,13 +12859,21 @@ allStocks=demo;render();
     const order = { 'Strong Buy': 0, 'Buy': 1, 'Hold': 2, 'Avoid': 3 };
     const rows = sc.results.slice().sort((a, b) => (order[a.verdict] - order[b.verdict]) || (b.score - a.score));
     const n = v => rows.filter(r => r.verdict === v).length;
-    const f1 = v => v == null ? '\u2014' : Number(v).toFixed(0);
-    const cards = rows.map((r, i) => {
-      const vs = BP_VERDICT[r.verdict] || BP_VERDICT.Hold, L = r.levels;
-      const exit = L ? `<span style="font-size:10px;color:var(--ink-soft);">Stop ${bpRs(L.stop)} \u00b7 Trim ${bpRs(L.trim1)} / ${bpRs(L.trim2)}</span>` : '';
-      return `<div class="stock-row" data-symbol="${escapeHtml(r.symbol)}" data-name="${escapeHtml(r.name)}" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e5e5);"><div style="display:flex;justify-content:space-between;gap:8px;"><div style="min-width:0;"><b>${i + 1}. ${escapeHtml(r.name)}</b><br><span style="font-size:10px;color:var(--ink-soft);">${r.industry ? escapeHtml(r.industry) + ' \u00b7 ' : ''}${r.mcapCr ? '\u20b9' + Math.round(r.mcapCr).toLocaleString('en-IN') + ' cr \u00b7 ' : ''}ROCE ${f1(r.roce)}% \u00b7 Profit growth ${f1(r.profitG)}%${r.peg != null ? ' \u00b7 PEG ' + r.peg.toFixed(1) : ''}</span></div><div style="text-align:right;white-space:nowrap;"><b style="color:${vs[1]};">${vs[0]} ${bpName(r.verdict)}</b><br><span style="font-size:11px;font-weight:700;">${r.score}/100</span></div></div><div style="margin-top:3px;font-size:11.5px;">${bpEntryLine(r)}</div><div>${exit}</div><div style="margin-top:4px;">${bpPillarBars(r.pillars || {})}</div></div>`;
-    }).join('');
-    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last run ${escapeHtml(sc.date)} \u00b7 ${rows.length} stocks shown \u00b7 \ud83d\ude80 ${n('Strong Buy')} Strong Buy \u00b7 \u2705 ${n('Buy')} Buy \u00b7 \ud83d\udc40 ${n('Hold')} Watch \u00b7 \u26d4 ${n('Avoid')} Avoid${sc.universe ? ' \u00b7 scanned ' + sc.ok + ' of ' + sc.universe : ''}</div>${cards}`;
+    const list = rows.map(r => {
+      const L = r.levels;
+      const x = { symbol: r.symbol, name: r.name, price: r.price, score: r.score, flags: [bpName(r.verdict)].concat(r.industry ? [r.industry] : [], r.peg != null ? ['PEG ' + r.peg.toFixed(1)] : [], r.mcapCr ? ['\u20b9' + Math.round(r.mcapCr).toLocaleString('en-IN') + ' cr'] : []) };
+      if(L){
+        if(L.mode === 'avoid') x.accExtra = 'Avoid for now: wait for a close above its 200-day' + (L.reclaim ? ' (about ' + bpRs(L.reclaim) + ')' : '');
+        else if(L.mode === 'wait') x.accExtra = 'Wait: buy at \u2264 ' + bpRs(L.limit) + ' (' + ((1 - L.limit / r.price) * 100).toFixed(1) + '% lower)';
+        else x.accExtra = 'Buy now \u2264 ' + bpRs(L.limit);
+        x.fallback = { entryLow: null, entryHigh: L.mode === 'avoid' ? null : L.limit, acc: x.accExtra };
+        if(L.stop) x.extra = 'Stop ' + bpRs(L.stop) + (L.trim1 ? ' \u00b7 Trim ' + bpRs(L.trim1) + (L.trim2 ? ' / ' + bpRs(L.trim2) : '') : '');
+      }
+      return x;
+    });
+    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last run ${escapeHtml(sc.date)} \u00b7 ${rows.length} stocks shown \u00b7 \ud83d\ude80 ${n('Strong Buy')} Strong Buy \u00b7 \u2705 ${n('Buy')} Buy \u00b7 \ud83d\udc40 ${n('Hold')} Watch \u00b7 \u26d4 ${n('Avoid')} Avoid${sc.universe ? ' \u00b7 scanned ' + sc.ok + ' of ' + sc.universe : ''}</div>` + suTable(list, { max: 80 })
+      + '<div style="font-size:10px;color:var(--ink-soft);margin-top:4px;">Tap a stock for its chart and the full Multibagger Blueprint breakdown (pillars, buy-now / wait limit, stop and trim levels).</div>';
+    suWatch('scrBpResult', renderBlueprint);
   }
   function bpMerge(results, meta){
     if(!state.screenerScans) state.screenerScans = {};
@@ -13059,7 +13164,8 @@ allStocks=demo;render();
     out.innerHTML = '<table style="border-collapse:collapse;width:100%;min-width:760px;"><tr><td style="' + th + '">#</td><td style="' + th + '">Company</td><td style="' + th + '">Score</td><td style="' + th + '">Price</td><td style="' + th + '">Intrinsic</td><td style="' + th + '">Value gap</td><td style="' + th + '">Research entry zone</td><td style="' + th + '">Accumulation window</td><td style="' + th + '">Flags</td></tr>'
       + arr.slice(0, 150).map((x, i) => {
         const col = x.high ? 'var(--invest,#0b7a4b)' : x.score >= 60 ? '#b7791f' : 'var(--ink-soft)';
-        return '<tr class="eii-row" data-i="' + escapeHtml(x.sym) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(x.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(x.sym) + '</span></td><td style="' + td + 'font-weight:700;color:' + col + ';">' + x.score + '/100</td><td style="' + td + '">' + eiiRs(x.price) + '</td><td style="' + td + '">' + eiiRs(x.iv) + '</td><td style="' + td + '">' + (x.gap == null ? '\u2014' : x.gap.toFixed(0) + '%') + '</td><td style="' + td + '">' + (x.entryHigh == null ? '\u2014' : eiiRs(x.entryLow) + ' \u2013 ' + eiiRs(x.entryHigh)) + '</td><td style="' + td + 'white-space:normal;min-width:170px;">' + escapeHtml(x.acc) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (x.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(x.flags.join(', ') || '\u2014') + '</td></tr>';
+        const info = { sc: x.score + '/100', p: eiiRs(x.price), iv: eiiRs(x.iv), gap: x.gap == null ? '' : x.gap.toFixed(0) + '%', zone: x.entryHigh == null ? '' : eiiRs(x.entryLow) + ' \u2013 ' + eiiRs(x.entryHigh), acc: x.acc, fl: x.flags.join(', '), ex: 'Value ' + x.vScore + '/30 \u00b7 Quality ' + x.q + '/25 \u00b7 Promoter integrity ' + x.pScore + '/20 \u00b7 Investor signals ' + x.iScore + '/10 \u00b7 Trend ' + x.tScore + '/10 \u00b7 Risk/data ' + x.risk + '/5' };
+        return '<tr class="stock-row" data-symbol="' + escapeHtml(x.ysym || x.sym) + '" data-name="' + escapeHtml(x.name) + '" data-info="' + escapeHtml(JSON.stringify(info)) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(x.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(x.sym) + '</span></td><td style="' + td + 'font-weight:700;color:' + col + ';">' + x.score + '/100</td><td style="' + td + '">' + eiiRs(x.price) + '</td><td style="' + td + '">' + eiiRs(x.iv) + '</td><td style="' + td + '">' + (x.gap == null ? '\u2014' : x.gap.toFixed(0) + '%') + '</td><td style="' + td + '">' + (x.entryHigh == null ? '\u2014' : eiiRs(x.entryLow) + ' \u2013 ' + eiiRs(x.entryHigh)) + '</td><td style="' + td + 'white-space:normal;min-width:170px;">' + escapeHtml(x.acc) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (x.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(x.flags.join(', ') || '\u2014') + '</td></tr>';
       }).join('') + '</table>' + (arr.length > 150 ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the top 150 of ' + arr.length + '. Raise the minimum score to narrow.</div>' : '');
   }
   function eiiDetail(sym){
@@ -13087,9 +13193,9 @@ allStocks=demo;render();
       const scope = document.getElementById('eiiScope').value;
       const list = await meiUniverse(scope);
       if(!list.length) throw new Error('nothing to scan yet. Add stocks to your holdings or watchlist, or pick a wider range');
-      eiiData = [];
+      const eiiPrev = eiiData; eiiData = [];
       const chunks = []; for(let k = 0; k < list.length; k += 3) chunks.push(list.slice(k, k + 3));
-      let ci = 0, done = 0, firstErr = '', shown = 0; const t0 = Date.now();
+      let ci = 0, done = 0, firstErr = '', shown = 0, savedAt = 0; const t0 = Date.now();
       const worker = async () => {
         while(ci < chunks.length && !eiiStopFlag){
           const ch = chunks[ci++];
@@ -13102,10 +13208,12 @@ allStocks=demo;render();
           const rate = done / Math.max(0.05, (Date.now() - t0) / 60000), left = Math.round((chunks.length - done) / Math.max(rate, 0.1));
           say('Fetching ' + Math.min(done * 3, list.length) + ' of ' + list.length + ' stocks, ' + eiiData.length + ' with data' + (chunks.length - done > 8 ? ' (about ' + left + ' min left)' : '') + '. Keep this screen open.');
           if(eiiData.length - shown >= 25){ shown = eiiData.length; eiiRender(); }
+          if(eiiData.length - savedAt >= 500){ savedAt = eiiData.length; bigStore.set('eii', { date: todayStr(), saved: new Date().toLocaleString(), scope, partial: true, data: eiiData.slice() }); }
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      if(!eiiData.length) throw new Error('no stock returned data' + (firstErr ? ' (' + firstErr + ')' : ''));
+      if(!eiiData.length){ eiiData = eiiPrev; eiiRender(); throw new Error('no stock returned data' + (firstErr ? ' (' + firstErr + ')' : '') + (eiiPrev.length ? '. Showing the previous saved scan.' : '')); }
+      await bigStore.set('eii', { date: todayStr(), saved: new Date().toLocaleString(), scope, data: eiiData.slice() });
       say((eiiStopFlag ? 'Stopped. ' : '\u2713 Done. ') + eiiData.length + ' of ' + list.length + ' stocks had data. Live Yahoo Finance + NSE / Screener.in, ' + new Date().toLocaleString() + '.');
       eiiRender();
     }catch(e){ say('Scan unavailable: ' + (e && e.message || e)); }
@@ -13116,8 +13224,12 @@ allStocks=demo;render();
     run.addEventListener('click', eiiScan);
     document.getElementById('eiiStop').addEventListener('click', () => { eiiStopFlag = true; });
     ['eiiMos', 'eiiMin', 'eiiSort', 'eiiSearch'].forEach(id => document.getElementById(id).addEventListener(id === 'eiiSearch' ? 'input' : 'change', eiiRender));
-    document.getElementById('eiiOut').addEventListener('click', e => { const tr = e.target.closest('.eii-row'); if(tr) eiiDetail(tr.dataset.i); });
     eiiRender();
+    bigStore.get('eii').then(c => {
+      if(!c || !c.data || !c.data.length || eiiData.length || eiiRunning) return;
+      eiiData = c.data; eiiRender();
+      const st = document.getElementById('eiiStatus'); if(st) st.textContent = 'Showing the previous scan saved ' + (c.saved || c.date) + ' (' + c.data.length + ' stocks' + (c.partial ? ', partial' : '') + '). Tap Scan live data to refresh.';
+    }).catch(() => {});
   })();
   // ---- Spend by month, date & item (person / category / Home India) + ledger PDF ----
   function sfRange(){
@@ -13286,7 +13398,8 @@ allStocks=demo;render();
     const th = 'padding:5px 6px;text-align:left;white-space:nowrap;font-size:11px;color:var(--ink-soft);font-weight:600;', td = 'padding:5px 6px;white-space:nowrap;font-size:12px;border-top:1px solid var(--line,#e5e5e5);vertical-align:top;';
     out.innerHTML = '<table style="border-collapse:collapse;width:100%;min-width:900px;"><tr>' + ['#', 'Company', 'Score', 'Price', 'Intrinsic value', 'Gap', 'Accumulate zone', 'Exit / review zone', 'Status', 'Flags'].map(h => '<td style="' + th + '">' + h + '</td>').join('') + '</tr>'
       + arr.slice(0, 200).map((r, i) => { const hc = r.high_conviction === 'yes', s = dsN(r.score);
-        return '<tr class="ds-row" data-s="' + escapeHtml(r.symbol) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(r.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(r.symbol) + (hc ? ' \u00b7 \u2b50' : '') + '</span></td><td style="' + td + 'font-weight:700;color:' + (hc ? 'var(--invest,#0b7a4b)' : s >= 60 ? '#b7791f' : 'var(--ink-soft)') + ';">' + r.score + '/100</td><td style="' + td + '">' + eiiRs(dsN(r.price)) + '</td><td style="' + td + '">' + eiiRs(dsN(r.intrinsic_value)) + '</td><td style="' + td + '">' + (dsN(r.value_gap_pct) == null ? '\u2014' : Math.round(dsN(r.value_gap_pct)) + '%') + '</td><td style="' + td + '">' + (dsN(r.entry_high) == null ? '\u2014' : eiiRs(dsN(r.entry_low)) + ' \u2013 ' + eiiRs(dsN(r.entry_high))) + '</td><td style="' + td + '">' + (dsN(r.exit_low) == null ? '\u2014' : eiiRs(dsN(r.exit_low)) + ' \u2013 ' + eiiRs(dsN(r.exit_high))) + '</td><td style="' + td + 'white-space:normal;min-width:150px;">' + escapeHtml(r.accumulation_status) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (r.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(r.flags || '\u2014') + '</td></tr>'; }).join('') + '</table>'
+        const info = { sc: r.score + '/100', p: eiiRs(dsN(r.price)), iv: eiiRs(dsN(r.intrinsic_value)), gap: r.value_gap_pct == null || r.value_gap_pct === '' ? '' : r.value_gap_pct + '%', zone: eiiRs(dsN(r.entry_low)) + ' \u2013 ' + eiiRs(dsN(r.entry_high)), acc: r.accumulation_status || '', fl: r.flags || '', ex: 'Exit zone ' + eiiRs(dsN(r.exit_low)) + ' \u2013 ' + eiiRs(dsN(r.exit_high)) + (r.methods ? ' \u00b7 ' + r.methods : '') };
+        return '<tr class="stock-row" data-symbol="' + escapeHtml(r.symbol) + '" data-name="' + escapeHtml(r.name) + '" data-info="' + escapeHtml(JSON.stringify(info)) + '" style="cursor:pointer;"><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + escapeHtml(r.name) + '</b><br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(r.symbol) + (hc ? ' \u00b7 \u2b50' : '') + '</span></td><td style="' + td + 'font-weight:700;color:' + (hc ? 'var(--invest,#0b7a4b)' : s >= 60 ? '#b7791f' : 'var(--ink-soft)') + ';">' + r.score + '/100</td><td style="' + td + '">' + eiiRs(dsN(r.price)) + '</td><td style="' + td + '">' + eiiRs(dsN(r.intrinsic_value)) + '</td><td style="' + td + '">' + (dsN(r.value_gap_pct) == null ? '\u2014' : Math.round(dsN(r.value_gap_pct)) + '%') + '</td><td style="' + td + '">' + (dsN(r.entry_high) == null ? '\u2014' : eiiRs(dsN(r.entry_low)) + ' \u2013 ' + eiiRs(dsN(r.entry_high))) + '</td><td style="' + td + '">' + (dsN(r.exit_low) == null ? '\u2014' : eiiRs(dsN(r.exit_low)) + ' \u2013 ' + eiiRs(dsN(r.exit_high))) + '</td><td style="' + td + 'white-space:normal;min-width:150px;">' + escapeHtml(r.accumulation_status) + '</td><td style="' + td + 'white-space:normal;min-width:130px;color:' + (r.gate === 'exclude' ? '#b42318' : '#b7791f') + ';">' + escapeHtml(r.flags || '\u2014') + '</td></tr>'; }).join('') + '</table>'
       + (arr.length > 200 ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the top 200 of ' + arr.length + '. Raise the minimum score to narrow.</div>' : '');
   }
   function dsDetail(sym){
@@ -13310,7 +13423,6 @@ allStocks=demo;render();
     document.getElementById('dsSearch').addEventListener('input', dsRender);
     document.getElementById('dsReload').addEventListener('click', dsLoad);
     document.getElementById('dsDownload').addEventListener('click', () => { const a = document.createElement('a'); a.href = '/data/daily_shortlist.csv?t=' + Date.now(); a.download = 'daily_shortlist.csv'; document.body.appendChild(a); a.click(); a.remove(); });
-    o.addEventListener('click', e => { const tr = e.target.closest('.ds-row'); if(tr) dsDetail(tr.dataset.s); });
     dsLoad();
   })();
 
@@ -20824,7 +20936,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.29.0', APP_VERSION_DATE = '2 Dec 2026';
+    const APP_VERSION = '1.30.0', APP_VERSION_DATE = '2 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
