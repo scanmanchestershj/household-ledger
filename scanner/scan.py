@@ -326,6 +326,16 @@ def main():
     isins = {r["isin"] for r in rows if r["isin"]}
     rows += bse_only(d, isins)
     total_listed = len(rows)
+    # Publish the full NSE + BSE list so the in-app scanners (which run on Vercel, where the BSE site blocks
+    # live requests) can use the complete universe instead of NSE only.
+    try:
+        os.makedirs(OUT_DIR, exist_ok=True)
+        with open(os.path.join(OUT_DIR, "universe.json"), "w", encoding="utf-8") as fh:
+            json.dump({"date": str(d), "count": total_listed,
+                       "list": [{"symbol": r["symbol"], "name": r["name"], "ex": r["exchange"]} for r in rows]},
+                      fh, separators=(",", ":"))
+    except Exception as e:  # noqa
+        NOTES.append("could not write universe.json (%s)" % e)
     rows = [r for r in rows if r["turnover_cr"] >= MIN_TURNOVER_CR]
     log("After turnover filter (>= Rs %.1f cr):" % MIN_TURNOVER_CR, len(rows))
     if MAX_STOCKS:

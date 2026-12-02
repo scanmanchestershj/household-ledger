@@ -89,8 +89,22 @@ module.exports = async (req, res) => {
         if (/^\d{6}$/.test(code) && isin && !isins.has(isin)) { list.push({ symbol: code + '.BO', name: String(x.Scrip_Name || x.SCRIP_ID || code).trim(), ex: 'BSE' }); isins.add(isin); } });
       bseOk = list.length > n0;
     } catch (e) { /* BSE list is best effort */ }
+    // The BSE website often refuses requests from Vercel's servers, which left the list at NSE only (~2,600 stocks).
+    // The daily GitHub scanner publishes data/universe.json (NSE + BSE, ~4,000), so top up from it when needed.
+    let pubOk = false;
+    if (!bseOk || !nseOk) {
+      try {
+        const host = (req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || 'smarthomebudget.vercel.app';
+        const r = await wt(fetch('https://' + host + '/data/universe.json', { headers: { 'User-Agent': UA } }), 9000);
+        const j = await r.json(); const have = new Set(list.map(x => x.symbol)); let added = 0, addedBse = 0;
+        (Array.isArray(j.list) ? j.list : []).forEach(x => { if (x && x.symbol && !have.has(x.symbol)) { list.push({ symbol: x.symbol, name: x.name || x.symbol, ex: x.ex || (x.symbol.endsWith('.BO') ? 'BSE' : 'NSE') }); have.add(x.symbol); added++; if (x.ex === 'BSE' || x.symbol.endsWith('.BO')) addedBse++; } });
+        pubOk = added > 0 || (j.list || []).length > 0;
+        if (addedBse > 0) bseOk = true;
+        if (!nseOk && (j.list || []).length > 500) nseOk = true;
+      } catch (e) { /* published list not there yet (before the first daily scan) */ }
+    }
     if (!list.length) { res.status(502).json({ error: 'NSE/BSE stock list unavailable right now' }); return; }
-    res.status(200).json({ list, nseOk, bseOk, count: list.length });
+    res.status(200).json({ list, nseOk, bseOk, pubOk, count: list.length });
     return;
   }
   const all = !!(req.query && (req.query.all === '1' || req.query.all === 'true'));
