@@ -3309,7 +3309,7 @@ html.dark-mode #mei .tag.bad{background:rgba(244,81,95,.2);color:#FFB3BA}
       </div>
       <div class="hscroll"><button type="button" id="meiScrL" aria-label="Scroll left">◀</button><input type="range" id="meiHSlider" min="0" max="0" value="0" step="1" aria-label="Drag to scroll table left or right"><button type="button" id="meiScrR" aria-label="Scroll right">▶</button></div>
       <div class="tablewrap" id="meiTableWrap">
-        <table><thead><tr><th>Company</th><th>Price</th><th>Score</th><th>Revenue CAGR</th><th>ROCE</th><th>Promoter</th><th>Pledged</th><th>Research status</th><th></th></tr></thead>
+        <table><thead><tr><th>Company</th><th>Price</th><th>Intrinsic value</th><th>Score</th><th>Revenue CAGR</th><th>ROCE</th><th>Promoter</th><th>Pledged</th><th>Research status</th><th></th></tr></thead>
         <tbody id="meiRows"><tr><td colspan="9" class="muted">Tap Rescan live data to fetch stocks.</td></tr></tbody></table>
       </div>
     </div>
@@ -3444,6 +3444,11 @@ function filtered(){
  .filter(s=>(exchange==="ALL"||s.exchange===exchange)&&num(s.marketCap)>=minCap&&s.score>=minScore)
  .sort((a,b)=>{const k=$("meiSort").value;return k==="growth"?((revG(b)||{v:-9999}).v-(revG(a)||{v:-9999}).v):k==="roce"?num(b.roce)-num(a.roce):k==="momentum"?num(b.momentum)-num(a.momentum):b.score-a.score;});
 }
+function meiIvCell(s){const e=meiEstimate(s);if(e.value){const p=num(s.price,NaN),d=Number.isFinite(p)?(e.value-p)/e.value*100:NaN;return "<strong>"+inr(e.value)+"</strong>"+(Number.isFinite(d)?'<br><span class="tag '+(d>=25?"":d>=0?"warn":"bad")+'" style="font-size:10px">'+Math.abs(d).toFixed(0)+"% "+(d>=0?"below":"above")+"</span>":"");}return e.loss?'<span class="muted">n/a (loss)</span>':(s._fundTried?'<span class="muted">n/a</span>':'<span class="muted">estimating\u2026</span>');}
+let meiIvBusy=false;
+async function meiFillIV(list){if(meiIvBusy)return;const todo=list.filter(s=>{if(s._fundTried)return false;const e=meiEstimate(s);return !e.value&&!e.loss;});if(!todo.length)return;meiIvBusy=true;let i=0,changed=false;
+ async function w(){while(i<todo.length){const s=todo[i++];s._fundTried=true;try{const r=await fetch("/api/compounder-scan?mode=fund&symbol="+encodeURIComponent(meiYsym(s)));const f=await r.json();if(!r.ok||f.error)continue;["eps","bookValue","pe","roe","earningsGrowth"].forEach(k=>{if(s[k]==null&&f[k]!=null)s[k]=f[k];});changed=true;}catch(e){}}}
+ await Promise.all([w(),w(),w()]);meiIvBusy=false;if(changed)render();}
 function render(){
  visibleStocks=filtered();
  const total=visibleStocks.length;
@@ -3452,10 +3457,11 @@ function render(){
  const pageStocks=visibleStocks.slice(pageStart,pageStart+size);
  $("meiRows").innerHTML=total?pageStocks.map((s,i)=>`<tr>
  <td><strong>${esc(s.name)}</strong><br><span class="muted">${esc(s.symbol)} · ${esc(s.exchange)}</span></td>
- <td>${money(s.price)}</td><td class="score">${s.score}/100</td><td>${(r=>r?fmt(r.v,1)+'% <span class="muted" style="font-size:10px">'+r.l+'</span>':'—')(revG(s))}</td><td>${fmt(s.roce)}%</td>
+ <td>${money(s.price)}</td><td>${meiIvCell(s)}</td><td class="score">${s.score}/100</td><td>${(r=>r?fmt(r.v,1)+'% <span class="muted" style="font-size:10px">'+r.l+'</span>':'—')(revG(s))}</td><td>${fmt(s.roce)}%</td>
  <td title="${esc(s.promoterSource||'')}">${s.promoterHolding==null?'—':fmt(s.promoterHolding,1)+'%'}</td><td title="${esc(s.pledgeSource||'not found')}">${s.pledgedPct==null?'<span class="muted">n/a</span>':'<span class="tag '+(s.pledgedPct>=25?'bad':s.pledgedPct>=5?'warn':'')+'">'+fmt(s.pledgedPct,1)+'%</span>'}</td>
  <td><span class="tag ${s.disqualified?"bad":s.score<65?"warn":""}">${esc(classify(s))}</span>${cleanPromoter(s)?' <span class="tag">\u2713 Clean promoter</span>':''}</td>
- <td><button data-stock="${esc(s.symbol)}">View</button></td></tr>`).join(""):'<tr><td colspan="9" class="muted">No companies match the current filters.</td></tr>';
+ <td><button data-stock="${esc(s.symbol)}">View</button></td></tr>`).join(""):'<tr><td colspan="10" class="muted">No companies match the current filters.</td></tr>';
+ try{meiFillIV(pageStocks);}catch(e){}
  $("meiResultCount").textContent=total?("Showing "+(pageStart+1)+"–"+(pageStart+pageStocks.length)+" of "+total):"0 results";
  document.querySelectorAll("#meiPager button").forEach(b=>{const k=b.dataset.pg;b.classList.toggle("on",(k==="all"&&pageSize===Infinity)||(String(pageSize)===k&&pageStart===0));if(k==="prev")b.disabled=pageSize===Infinity||pageStart<=0;if(k==="next")b.disabled=pageSize===Infinity||pageStart+size>=total;});
  setTimeout(meiSyncSlider,0);
@@ -10954,6 +10960,82 @@ allStocks=demo;render();
     box.innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table>
       <div style="font-size:10px;color:var(--ink-soft);margin-top:8px;">This is a technical read only (price vs its own averages + RSI) — it does not check fundamentals, promoter holding/pledge, or whether the fall is company-specific news rather than a broad market move. Cross-check today's index move and run each one through the Fundamentals tool before acting.</div>`;
   }
+
+  // ---- Intrinsic value on every screener list (Holdings, Watchlist, UAE, Strong Buy, Dip Buy, Earnings,
+  // Early Compounder, Multibagger Blueprint, Monthly Split). Same method as the Stock research dashboard:
+  // the average of the Graham number, the Graham growth formula and a justified price-to-book value, from
+  // Yahoo's trailing EPS / book value / ROE / earnings growth. Looked up lazily, cached in this browser for 24h. ----
+  const IV_KEY = 'ivCacheV1', IV_TTL = 24 * 36e5;
+  const IV_BOXES = ['scrHoldingsResult', 'scrCustomResult', 'scrUaeResult', 'scrStrongBuyResult', 'scrUndervaluedResult', 'scrEarningsResult', 'scrCompResult', 'scrBpResult', 'msResult'];
+  let ivCache = {}; try{ ivCache = JSON.parse(localStorage.getItem(IV_KEY) || '{}') || {}; }catch(e){ ivCache = {}; }
+  const ivQueue = [], ivBusy = {}; let ivActive = 0, ivTimer = null;
+  const ivFresh = sym => { const c = ivCache[sym]; return !!(c && Date.now() - c.t < IV_TTL); };
+  function ivSave(){ try{ const now = Date.now(); Object.keys(ivCache).forEach(k => { if(now - ivCache[k].t > 3 * IV_TTL) delete ivCache[k]; }); localStorage.setItem(IV_KEY, JSON.stringify(ivCache)); }catch(e){} }
+  function ivEstimate(f){
+    const eps = f.eps, bv = f.bookValue, roe = f.roe;
+    if(eps != null && eps <= 0) return { loss: true };
+    const g = (f.earningsGrowth != null && isFinite(f.earningsGrowth)) ? Math.max(0, Math.min(15, f.earningsGrowth)) : 6, m = [];
+    if(eps > 0 && bv > 0) m.push(Math.sqrt(22.5 * eps * bv));
+    if(eps > 0) m.push(eps * (8.5 + 2 * g) * 4.4 / 7.0);
+    if(bv > 0 && roe > 0) m.push(bv * Math.max(0.5, Math.min(5, (roe - 5) / 7)));
+    return m.length ? { v: m.reduce((a, b) => a + b, 0) / m.length } : { none: true };
+  }
+  function ivPump(){
+    while(ivActive < 3 && ivQueue.length){
+      const sym = ivQueue.shift(); ivActive++;
+      (async () => {
+        try{
+          const ys = sym.indexOf('.') > 0 ? sym : sym + '.NS';
+          const r = await fetch('/api/compounder-scan?mode=fund&symbol=' + encodeURIComponent(ys));
+          const f = await r.json();
+          if(!r.ok || f.error) throw new Error('no data');
+          const e = ivEstimate(f);
+          ivCache[sym] = { v: e.v != null ? Math.round(e.v * 100) / 100 : null, why: e.loss ? 'loss' : (e.none ? 'nodata' : ''), t: Date.now() };
+        }catch(e){ ivCache[sym] = { v: null, why: 'err', t: Date.now() - IV_TTL + 10 * 60 * 1000 }; } // failed lookups are retried after 10 minutes
+        ivActive--; delete ivBusy[sym]; ivSave(); ivSchedule(); ivPump();
+      })();
+    }
+  }
+  function ivPrices(){
+    const out = {}, sc = state.screenerScans || {};
+    const put = r => { if(r && r.symbol && r.price > 0 && !out[r.symbol]) out[r.symbol] = Number(r.price); };
+    ['holdings', 'custom', 'uae', 'buffett', 'blueprint'].forEach(k => ((sc[k] && sc[k].results) || []).forEach(put));
+    ((sc.toppicks && sc.toppicks.picks) || []).forEach(put); ((sc.compounder && sc.compounder.picks) || []).forEach(put); ((sc.market && sc.market.picks) || []).forEach(put);
+    return out;
+  }
+  function ivHtml(sym, prices){
+    const c = ivCache[sym];
+    if(!ivFresh(sym)) return '<span>Intrinsic value: estimating\u2026</span>';
+    if(c.v == null) return '<span>Intrinsic value: ' + (c.why === 'loss' ? 'n/a (no positive earnings)' : 'not enough data') + '</span>';
+    const cur = /\.(NS|BO)$/.test(sym) ? '\u20b9' : '', p = prices[sym];
+    let tail = '';
+    if(p > 0){ const d = (c.v - p) / c.v * 100, col = d >= 25 ? '#1e8449' : d >= 0 ? '#b8860b' : '#c0392b'; tail = ' \u00b7 <span style="color:' + col + ';font-weight:600;">' + Math.abs(d).toFixed(0) + '% ' + (d >= 0 ? 'below' : 'above') + ' value</span>'; }
+    return 'Intrinsic value <b>' + cur + c.v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</b>' + tail;
+  }
+  function ivDecorate(){
+    ivTimer = null;
+    const prices = ivPrices();
+    IV_BOXES.forEach(id => {
+      const box = document.getElementById(id); if(!box) return;
+      box.querySelectorAll('.stock-row[data-symbol], .sh-row[data-symbol]').forEach(row => {
+        const sym = row.getAttribute('data-symbol'); if(!sym) return;
+        let line = row.querySelector('.iv-line');
+        if(!line){
+          line = document.createElement('div'); line.className = 'iv-line'; line.style.cssText = 'font-size:10px;color:var(--ink-soft);margin-top:2px;font-weight:400;';
+          (row.tagName === 'TR' ? (row.querySelector('td') || row) : row).appendChild(line);
+        }
+        const html = ivHtml(sym, prices);
+        if(line.__h !== html){ line.innerHTML = html; line.__h = html; }
+        if(!ivFresh(sym) && !ivBusy[sym]){ ivBusy[sym] = 1; ivQueue.push(sym); }
+      });
+    });
+    ivPump();
+  }
+  function ivSchedule(){ if(!ivTimer) ivTimer = setTimeout(ivDecorate, 300); }
+  try{
+    new MutationObserver(muts => { if(muts.some(m => !(m.target && m.target.closest && m.target.closest('.iv-line')))) ivSchedule(); }).observe(document.body, { childList: true, subtree: true });
+    ivSchedule();
+  }catch(e){}
 
   // ---- Screener export: CSV download + WhatsApp share, same pattern used
   // by the Budget tab's transaction export/share (csvEscape / openWhatsAppShare). ----
@@ -20742,7 +20824,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.28.1', APP_VERSION_DATE = '2 Dec 2026';
+    const APP_VERSION = '1.29.0', APP_VERSION_DATE = '2 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
