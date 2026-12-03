@@ -273,6 +273,15 @@ async function oneEarly(sym, sess) {
   const vols = rows.map(r => r.v).filter(v => typeof v === 'number' && v > 0);
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const volumeConfirmation = vols.length >= 100 ? avg(vols.slice(-20)) > avg(vols.slice(-100)) * 1.1 : false;
+  // Short-term footprint for the Accumulate Now scan: 1-month / 3-month run, volume trend and buyer/seller volume balance.
+  const retN = n => { const b = closes.length > n ? closes[closes.length - 1 - n] : null; return b > 0 ? Math.round((price / b - 1) * 1000) / 10 : null; };
+  let upV = 0, dnV = 0;
+  for (let i = Math.max(1, rows.length - 30); i < rows.length; i++) { const d = rows[i].c - rows[i - 1].c, v = rows[i].v || 0; if (d > 0) upV += v; else if (d < 0) dnV += v; }
+  const upDownVol = dnV > 0 ? Math.round(upV / dnV * 100) / 100 : null;
+  const avg20 = vols.length >= 20 ? avg(vols.slice(-20)) : null, avg100 = vols.length >= 100 ? avg(vols.slice(-100)) : null;
+  const volRatio = avg20 && avg100 ? Math.round(avg20 / avg100 * 100) / 100 : null;
+  const avgTurnoverCr = avg20 ? Math.round(avg20 * price / 1e7 * 100) / 100 : null;
+  const low20 = closes.length >= 20 ? Math.min(...closes.slice(-20)) : null;
   const history = rows.filter((r, i) => i % 5 === 0 || i === rows.length - 1).map(r => ({ date: new Date(r.t * 1000).toISOString().slice(0, 10), close: Math.round(r.c * 100) / 100 }));
 
   const s = {};
@@ -334,6 +343,8 @@ async function oneEarly(sym, sess) {
     pe, eps: raw(R.defaultKeyStatistics?.trailingEps), bookValue: raw(R.defaultKeyStatistics?.bookValue),
     high52: closes.length ? Math.round(Math.max(...closes.slice(-250)) * 100) / 100 : null, low52: closes.length ? Math.round(Math.min(...closes.slice(-250)) * 100) / 100 : null,
     momentum, volumeConfirmation, governanceFlag: false,
+    ret1m: retN(21), ret3m: retN(63), sma50: sma50 != null ? Math.round(sma50 * 100) / 100 : null, sma200: sma200 != null ? Math.round(sma200 * 100) / 100 : null,
+    volRatio, upDownVol, avgTurnoverCr, bounce20: low20 > 0 ? Math.round((price / low20 - 1) * 1000) / 10 : null,
     shariaAAOIFI: sharia, shariaMSCI: sharia, fairValue: null, history
   };
 }

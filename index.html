@@ -3069,6 +3069,35 @@
               </div>
             </div>
 
+            <div class="accordion" data-key="screen-accumulate" style="margin-top:12px;">
+              <button type="button" class="accordion-header"><span>🟢 Accumulate Now: Overall Scan (all formulas)</span><span class="accordion-arrow">▸</span></button>
+              <div class="accordion-body">
+                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;">One click rescans the market and shows only the stocks that are good to accumulate, in green. It looks for a strong business trading below or near its intrinsic value, including great franchises in short-term trouble (the American Express 1964 idea Buffett bought: strong brand, temporary crisis), and it skips stocks that have already run up in the last month. It also reads volume and gives a time-to-accumulate signal with a 3-part buying plan.</div>
+                <div class="add-row" style="margin-bottom:6px;">
+                  <select id="accScope" style="flex:1;">
+                    <option value="n500mine" selected>Nifty 500 + my holdings &amp; watchlist (recommended)</option>
+                    <option value="mine">My holdings, watchlist &amp; shortlists (fast)</option>
+                    <option value="midsmall">All Midcap + Smallcap (several minutes)</option>
+                    <option value="market">Entire NSE + BSE market (very long)</option>
+                  </select>
+                  <button type="button" class="add-btn ghost" id="accStop" style="display:none;">⏹ Stop</button>
+                </div>
+                <div class="add-row" style="margin-bottom:6px;">
+                  <select id="accShow" class="who-select"><option value="green" selected>Green only (Accumulate now + Staging)</option><option value="wait">Green + Wait for dip</option><option value="all">Everything scored (incl. already ran)</option></select>
+                  <select id="accMos" class="who-select" title="Margin of safety for the buy zone"><option value="0.15">Margin of safety 15%</option><option value="0.25" selected>Margin of safety 25%</option><option value="0.35">Margin of safety 35%</option></select>
+                  <input type="text" id="accSearch" placeholder="Symbol or company" style="flex:1;min-width:120px;">
+                </div>
+                <button type="button" class="add-btn full-width" id="accRun">🔄 Rescan everything &amp; show stocks to accumulate</button>
+                <div id="accStatus" style="font-size:10.5px;color:var(--ink-soft);margin:4px 0;"></div>
+                <div class="report-grid" id="accSummary" style="margin:6px 0;"></div>
+                <div id="accOut" style="margin-top:8px;max-height:640px;overflow:auto;"></div>
+                <details style="font-size:11px;color:var(--ink-soft);margin-top:8px;line-height:1.5;"><summary style="cursor:pointer;font-weight:600;">How the formula decides (100 points + timing)</summary>
+                  <b>Value 30</b>: price against a conservative intrinsic value (Graham number, earnings power, cautious cash-flow DCF). Full marks at 50%+ below value; a strong franchise slightly above value (up to 10%) still earns a little, as a fair-price deal. <b>Franchise quality 25</b>: 5-year ROCE and ROE, cash flow, sales growth, low debt. <b>Franchise in trouble 15</b>: the stock is 20-25%+ off its 52-week high but the business is intact (quality passes, debt and pledge are fine, profits are not collapsing). If the fall comes with weak fundamentals it is flagged as a value trap and gets 0. <b>Not already ran 10</b>: full marks if the 1-month move is 5% or less; a rise above 20% in a month (or 45% in 3 months) is marked "ALREADY RAN" and skipped. <b>Volume 10</b>: buyers vs sellers volume over 30 days, selling volume drying up near lows, rising volume on a recovery; thin trading (under about ₹1 crore a day) is flagged and cannot go green. <b>Promoter integrity 10</b>: holding and pledge.<br><b>Signal</b>: ACCUMULATE NOW = score 70+, price inside the buy zone (or at fair value for a strong franchise in trouble), no falling knife, pledge verified. START STAGING = 60+ and in the zone: buy one-third and wait for the rest. WAIT FOR DIP = within 15% above the zone. ALREADY RAN / NOT YET = skip for now. Plan = 3 parts: now, 7% lower, 14% lower over 3-4 months.
+                </details>
+                <div style="font-size:10px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Unofficial free feeds, so some fields can be missing (shown as —). Rules of thumb, not investment advice: read the company filings before acting.</div>
+              </div>
+            </div>
+
             <div class="accordion" data-key="screen-holdings" style="margin-top:12px;">
               <button type="button" class="accordion-header"><span>💼 My Holdings — Live Verdicts</span><span class="accordion-arrow">▸</span></button>
               <div class="accordion-body">
@@ -11087,7 +11116,8 @@ allStocks=demo;render();
       const flags = (x.flags || []).filter(Boolean).join(', ');
       const info = { sc: scoreTxt === '\u2014' ? '' : scoreTxt, p: price != null ? suRs(price, sym) : '', iv: iv != null ? suRs(iv, sym) : '', gap: gap != null ? gapTxt : '', zone: zone === '\u2014' ? '' : zone, acc: acc, fl: flags, ex: x.extra || '' };
       const attrs = sym ? ' class="stock-row" data-symbol="' + escapeHtml(sym) + '" data-name="' + escapeHtml(x.name || sym) + '" data-info="' + escapeHtml(JSON.stringify(info)) + '"' : '';
-      return '<tr' + attrs + '><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + 'min-width:130px;"><b>' + escapeHtml(x.name || sym) + '</b>' + (sym ? '<br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(sym) + (x.sub ? ' \u00b7 ' + escapeHtml(x.sub) : '') + '</span>' : '') + '</td>'
+      const tone = x.tone === 'green' ? ' style="background:rgba(30,132,73,.12);"' : x.tone === 'amber' ? ' style="background:rgba(183,121,31,.10);"' : x.tone === 'grey' ? ' style="opacity:.75;"' : '';
+      return '<tr' + attrs + tone + '><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + 'min-width:130px;"><b>' + escapeHtml(x.name || sym) + '</b>' + (sym ? '<br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(sym) + (x.sub ? ' \u00b7 ' + escapeHtml(x.sub) : '') + '</span>' : '') + '</td>'
         + '<td style="' + td + 'white-space:nowrap;font-weight:700;color:' + col + ';">' + escapeHtml(scoreTxt) + '</td>'
         + '<td style="' + td + 'white-space:nowrap;">' + (price != null ? suRs(price, sym) : '\u2014') + '</td>'
         + '<td style="' + td + 'white-space:nowrap;">' + escapeHtml(ivTxt) + '</td>'
@@ -12658,7 +12688,7 @@ allStocks=demo;render();
   }
   // ---- Sharia-compliant tick box on every Investment Screener sub-heading that lists stocks ----
   // Ticking hides every stock that is not verified Shariah-compliant (AAOIFI-style ratio screen, same as Monthly Investment Split).
-  const SH_SECTIONS = ['holdings', 'customwatch', 'buffett', 'toppicks', 'earnings', 'compounder', 'multibagger', 'strongbuy', 'undervalued'];
+  const SH_SECTIONS = ['accumulate', 'holdings', 'customwatch', 'buffett', 'toppicks', 'earnings', 'compounder', 'multibagger', 'strongbuy', 'undervalued'];
   const shBusy = {};
   function shSel(){ return '.stock-row[data-symbol], .sh-row[data-symbol]'; }
   function shApply(key){
@@ -13229,6 +13259,152 @@ allStocks=demo;render();
       if(!c || !c.data || !c.data.length || eiiData.length || eiiRunning) return;
       eiiData = c.data; eiiRender();
       const st = document.getElementById('eiiStatus'); if(st) st.textContent = 'Showing the previous scan saved ' + (c.saved || c.date) + ' (' + c.data.length + ' stocks' + (c.partial ? ', partial' : '') + '). Tap Scan live data to refresh.';
+    }).catch(() => {});
+  })();
+
+  // ---- Accumulate Now: overall scan. Combines value (Graham / Buffett margin of safety), franchise quality, "great business in
+  // short-term trouble" (Buffett / American Express 1964, contrarian buyers), an already-ran filter and volume footprint into one
+  // green list with a time-to-accumulate signal and a 3-part buying plan. Reuses the live Yahoo + NSE/Screener early-scan feed. ----
+  let accRunning = false, accStopFlag = false, accData = [];
+  const accSym = v => String(v || '').toUpperCase().replace(/\.(NS|BO)$/, '');
+  function accConfirmed(){
+    const m = {}, add = (sym, l) => { const k = accSym(sym); if(!k) return; m[k] = m[k] || []; if(m[k].indexOf(l) < 0) m[k].push(l); };
+    const sc = state.screenerScans || {};
+    ((sc.buffett && sc.buffett.results) || []).forEach(r => { if(r && !r.error && r.score >= 70) add(r.symbol, 'Buffett'); });
+    ((sc.toppicks && sc.toppicks.picks) || []).forEach(r => add(r.symbol, 'Top Pick'));
+    ((sc.compounder && sc.compounder.picks) || []).forEach(r => add(r.symbol, 'Compounder'));
+    ((sc.blueprint && sc.blueprint.results) || []).forEach(r => { if(r && (r.verdict === 'Strong Buy' || r.verdict === 'Buy')) add(r.symbol, 'Blueprint'); });
+    ((sc.market && sc.market.picks) || []).forEach(r => add(r.symbol, 'Market scan'));
+    return m;
+  }
+  function accScore(r, mos, conf){
+    const base = eiiScore(r, mos), price = base.price, iv = base.iv, gap = base.gap, q = base.q, flags = [];
+    const mc = eiiN(r.marketCap), de = eiiN(r.debtEquity), ret1m = eiiN(r.ret1m), ret3m = eiiN(r.ret3m), hi52 = eiiN(r.high52);
+    const dd = (hi52 > 0 && price > 0) ? (hi52 - price) / hi52 * 100 : null;
+    const sma50 = eiiN(r.sma50), sma200 = eiiN(r.sma200), below200 = sma200 != null && price < sma200;
+    const udv = eiiN(r.upDownVol), vr = eiiN(r.volRatio), turn = eiiN(r.avgTurnoverCr);
+    // 1) Value (30): deep discount best; a strong franchise a little above value still counts as a fair-price deal
+    let value = 0;
+    if(gap != null){ if(gap >= 50) value = 30; else if(gap >= 0) value = 12 + 18 * (gap / 50); else if(gap >= -10 && q >= 18) value = 6 + 6 * ((gap + 10) / 10); }
+    value = Math.round(value);
+    // 2) Franchise quality (25) is the quality pillar of the early scan
+    // 3) Franchise in trouble (15): a real fall with the business still intact; a fall with weak fundamentals is a value trap
+    const pg = eiiN(r.profitGrowth3Y), qpg = eiiN(r.quarterlyProfitGrowth), ocf = eiiN(r.operatingCashFlow);
+    const collapsing = (pg != null && pg < -15) || (qpg != null && qpg < -60 && (pg == null || pg < 5));
+    const intact = q >= 14 && base.gate !== 'exclude' && (de == null || de <= 1.2) && !(ocf != null && ocf < 0) && !collapsing;
+    const fallen = dd != null && dd >= (mc != null && mc >= 20000 ? 20 : 25);
+    let trouble = 0;
+    if(fallen && intact){ trouble = Math.round(Math.max(6, Math.min(15, 6 + (dd - 20) * 0.45))); flags.push('Franchise in trouble: ' + dd.toFixed(0) + '% off its high, business intact'); }
+    else if(fallen){ flags.push('Value-trap risk: ' + dd.toFixed(0) + '% off its high with weak fundamentals'); }
+    // 4) Not already ran (10)
+    const ran = (ret1m != null && ret1m > 20) || (ret3m != null && ret3m > 45);
+    const notRan = ret1m == null ? 5 : ret1m <= 5 ? 10 : ret1m <= 12 ? 7 : ret1m <= 20 ? 3 : 0;
+    if(ret1m != null) flags.push('1M ' + (ret1m > 0 ? '+' : '') + ret1m.toFixed(0) + '%');
+    if(dd != null && !fallen) flags.push('52w high -' + dd.toFixed(0) + '%');
+    // 5) Volume (10)
+    let vol = 0, thin = false, heavySell = false;
+    if(turn != null && turn < 1){ thin = true; flags.push('Thin liquidity (about \u20b9' + turn.toFixed(1) + ' cr/day)'); }
+    else {
+      if(udv != null){ if(udv >= 1.15){ vol += 5; flags.push('Volume: buyers in control (up/down ' + udv.toFixed(1) + ')'); } else if(udv >= 0.9) vol += 2; else if(vr != null && vr > 1.2){ heavySell = true; flags.push('Heavy selling volume'); } }
+      if(vr != null){ if(vr <= 0.75 && dd != null && dd >= 15){ vol += 4; flags.push('Selling volume dried up'); } else if(vr >= 1.15 && (ret1m == null || ret1m >= 0)){ vol += 3; flags.push('Volume rising'); } else if(vr >= 0.75) vol += 1; }
+      vol = Math.min(10, vol);
+    }
+    // 6) Promoter integrity (10)
+    const prom = Math.round(Math.min(10, (base.pScore + base.iScore) / 30 * 10));
+    base.flags.forEach(f => { if(f !== 'Value unavailable' && flags.indexOf(f) < 0 && /pledge|Small size|High debt|Weak interest|Data gaps|Holding unknown/i.test(f)) flags.push(f); });
+    if(mc != null && mc >= 20000) flags.push('Large brand');
+    const cf = (conf && conf[accSym(r.symbol)]) || [];
+    if(cf.length) flags.push('Also green in: ' + cf.join(', '));
+    const score = Math.max(0, Math.min(100, value + q + trouble + notRan + vol + prom));
+    // timing
+    const zoneHigh = iv != null ? iv * (1 - mos) : null, zoneLow = zoneHigh != null ? zoneHigh * 0.88 : null;
+    const inZone = zoneHigh != null && price <= zoneHigh;
+    const inFair = iv != null && price <= iv * 1.05 && q >= 18 && fallen && intact;
+    const knife = ret1m != null && ret1m < -12 && below200 && vr != null && vr > 1.3;
+    const gateOk = iv != null && intact && !thin && !heavySell;
+    const rs = v => eiiRs(v);
+    let sig, tone, win;
+    if(ran){ sig = 'ALREADY RAN'; tone = 'grey'; win = 'Skip for now: up ' + (ret1m != null ? ret1m.toFixed(0) + '% in a month' : ret3m.toFixed(0) + '% in 3 months') + (zoneHigh != null ? '. Wait for a pullback to about ' + rs(zoneHigh) : ''); }
+    else if(!gateOk){ sig = 'NOT YET'; tone = 'grey'; win = iv == null ? 'Value could not be estimated' : thin ? 'Too thinly traded' : heavySell ? 'Heavy selling volume, wait for it to calm' : !intact ? 'Business quality or balance sheet does not pass' : 'Not ready'; }
+    else if(score >= 70 && (inZone || inFair) && !knife && base.gate !== 'review'){ sig = 'ACCUMULATE NOW'; tone = 'green'; win = 'Buy in 3 parts over 3-4 months: ' + rs(price) + ' now, ' + rs(price * 0.93) + ' (-7%), ' + rs(price * 0.86) + ' (-14%)'; }
+    else if(score >= 60 && (inZone || inFair)){ sig = 'START STAGING'; tone = 'green'; win = 'Buy one-third now, add on weakness. First ' + (knife ? 'let the heavy selling calm down' : base.gate === 'review' ? 'verify the pledge in the shareholding filing' : 'confirm with the next results'); }
+    else if(score >= 55 && zoneHigh != null && price <= zoneHigh * 1.15){ sig = 'WAIT FOR DIP'; tone = 'amber'; win = 'Wait for ' + rs(zoneHigh) + ' (' + ((price / zoneHigh - 1) * 100).toFixed(0) + '% lower)'; }
+    else { sig = 'NOT YET'; tone = 'grey'; win = zoneHigh != null ? 'Price is ' + ((price / zoneHigh - 1) * 100).toFixed(0) + '% above the buy zone' : 'No value estimate'; }
+    return { r, sym: r.symbol, ysym: r.ysym, name: r.name || r.symbol, price, iv, gap, score, value, q, trouble, notRan, vol, prom, zoneLow, zoneHigh, sig, tone, win, flags,
+      extra: 'Value ' + value + '/30 \u00b7 Franchise quality ' + q + '/25 \u00b7 In trouble ' + trouble + '/15 \u00b7 Not already ran ' + notRan + '/10 \u00b7 Volume ' + vol + '/10 \u00b7 Promoter ' + prom + '/10. Review the idea if the price passes intrinsic value, pledge rises, ROCE falls or cash flow turns negative.' };
+  }
+  function accRender(){
+    const out = document.getElementById('accOut'), sum = document.getElementById('accSummary'); if(!out) return;
+    const mos = Number(document.getElementById('accMos').value), show = document.getElementById('accShow').value;
+    const q = (document.getElementById('accSearch').value || '').toLowerCase(), conf = accConfirmed();
+    const all = accData.map(r => accScore(r, mos, conf));
+    const n = sg => all.filter(x => x.sig === sg).length;
+    const cell = (v, l) => '<div class="stat"><div class="num">' + v + '</div><div class="label">' + l + '</div></div>';
+    sum.innerHTML = cell(all.length, 'stocks scanned') + cell(n('ACCUMULATE NOW'), 'accumulate now') + cell(n('START STAGING'), 'start staging') + cell(n('WAIT FOR DIP'), 'wait for dip') + cell(n('ALREADY RAN'), 'already ran (skipped)');
+    const ok = x => show === 'all' ? x.iv != null : show === 'wait' ? (x.tone === 'green' || x.tone === 'amber') : x.tone === 'green';
+    const rank = { 'ACCUMULATE NOW': 0, 'START STAGING': 1, 'WAIT FOR DIP': 2, 'ALREADY RAN': 3, 'NOT YET': 4 };
+    const arr = all.filter(x => ok(x) && (x.sym + ' ' + x.name).toLowerCase().indexOf(q) >= 0).sort((a, b) => (rank[a.sig] - rank[b.sig]) || (b.score - a.score));
+    if(!arr.length){ out.innerHTML = '<div class="empty">' + (all.length ? 'No stock is in the green right now with these filters. That is normal: good deals are rare. Try "Green + Wait for dip".' : 'No scan yet. Tap the button above.') + '</div>'; return; }
+    out.innerHTML = suTable(arr.map(x => ({ symbol: x.ysym || x.sym, name: x.name, price: x.price, score: x.score, intrinsic: x.iv, entryLow: x.zoneLow, entryHigh: x.zoneHigh,
+      acc: x.sig + ': ' + x.win, flags: x.flags, tone: x.tone, extra: x.extra })), { max: 150 });
+  }
+  async function accUniverse(scope){
+    if(scope === 'n500mine'){
+      const ld = await buffettGet('/api/nifty500');
+      const l = (ld.list || []).filter(x => x && x.symbol).map(x => x.symbol.toUpperCase());
+      let mine = []; try{ mine = (await bpSymbolsMine()).map(x => x.toUpperCase()); }catch(e){}
+      const set = {}; l.concat(mine).forEach(x => { set[x] = 1; });
+      const out = Object.keys(set);
+      if(out.length < 100) throw new Error('stock list unavailable');
+      return out;
+    }
+    return meiUniverse(scope);
+  }
+  async function accScan(){
+    if(accRunning) return; accRunning = true; accStopFlag = false;
+    const st = document.getElementById('accStatus'), say = t => { if(st) st.textContent = t; }, stop = document.getElementById('accStop'), btn = document.getElementById('accRun');
+    if(stop) stop.style.display = ''; if(btn) btn.disabled = true;
+    try{
+      say('Collecting the stock list\u2026');
+      const scope = document.getElementById('accScope').value;
+      const list = await accUniverse(scope);
+      if(!list.length) throw new Error('nothing to scan yet. Add stocks to your holdings or watchlist, or pick a wider range');
+      const prev = accData; accData = [];
+      const chunks = []; for(let k = 0; k < list.length; k += 3) chunks.push(list.slice(k, k + 3));
+      let ci = 0, done = 0, firstErr = '', shown = 0, savedAt = 0; const t0 = Date.now();
+      const worker = async () => {
+        while(ci < chunks.length && !accStopFlag){
+          const ch = chunks[ci++];
+          try{
+            const d = await buffettGet('/api/compounder-scan?mode=early&symbols=' + encodeURIComponent(ch.join(',')));
+            (d.results || []).forEach(r => { delete r.history; accData.push(r); });
+            if(!(d.results || []).length && !firstErr && (d.errors || [])[0]) firstErr = d.errors[0].symbol + ': ' + d.errors[0].error;
+          }catch(e){ if(!firstErr) firstErr = String(e && e.message || e); }
+          done++;
+          const rate = done / Math.max(0.05, (Date.now() - t0) / 60000), left = Math.round((chunks.length - done) / Math.max(rate, 0.1));
+          say('Scanning ' + Math.min(done * 3, list.length) + ' of ' + list.length + ' stocks, ' + accData.length + ' with data' + (chunks.length - done > 8 ? ' (about ' + left + ' min left)' : '') + '. Keep this screen open.');
+          if(accData.length - shown >= 25){ shown = accData.length; accRender(); }
+          if(accData.length - savedAt >= 400){ savedAt = accData.length; bigStore.set('acc', { date: todayStr(), saved: new Date().toLocaleString(), scope, partial: true, data: accData.slice() }); }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      if(!accData.length){ accData = prev; accRender(); throw new Error('no stock returned data' + (firstErr ? ' (' + firstErr + ')' : '') + (prev.length ? '. Showing the previous saved scan.' : '')); }
+      await bigStore.set('acc', { date: todayStr(), saved: new Date().toLocaleString(), scope, data: accData.slice() });
+      say((accStopFlag ? 'Stopped. ' : '\u2713 Done. ') + accData.length + ' of ' + list.length + ' stocks had data. Live Yahoo Finance + NSE / Screener.in, ' + new Date().toLocaleString() + '.');
+      accRender();
+    }catch(e){ say('Scan unavailable: ' + (e && e.message || e)); }
+    finally{ accRunning = false; if(stop) stop.style.display = 'none'; if(btn) btn.disabled = false; }
+  }
+  (function accInit(){
+    const run = document.getElementById('accRun'); if(!run) return;
+    run.addEventListener('click', accScan);
+    document.getElementById('accStop').addEventListener('click', () => { accStopFlag = true; });
+    ['accShow', 'accMos', 'accSearch'].forEach(id => document.getElementById(id).addEventListener(id === 'accSearch' ? 'input' : 'change', accRender));
+    accRender();
+    bigStore.get('acc').then(c => {
+      if(!c || !c.data || !c.data.length || accData.length || accRunning) return;
+      accData = c.data; accRender();
+      const st = document.getElementById('accStatus'); if(st) st.textContent = 'Showing the previous scan saved ' + (c.saved || c.date) + ' (' + c.data.length + ' stocks' + (c.partial ? ', partial' : '') + '). Tap the button to rescan.';
     }).catch(() => {});
   })();
   // ---- Spend by month, date & item (person / category / Home India) + ledger PDF ----
@@ -20936,7 +21112,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.30.0', APP_VERSION_DATE = '2 Dec 2026';
+    const APP_VERSION = '1.31.0', APP_VERSION_DATE = '3 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
