@@ -3138,7 +3138,7 @@
             <div class="accordion" data-key="screen-buffett" style="margin-top:12px;">
               <button type="button" class="accordion-header"><span>🧠 Warren Buffett — Value Screen (auto)</span><span class="accordion-arrow">▸</span></button>
               <div class="accordion-body">
-                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;">"Buffett Plus" score out of 100: quality (ROE, ROCE, low debt, profit every year) + earnings durability + margin of safety on <b>5-year-average</b> earnings + trend. Stocks must pass hard gates first, so a cyclical at peak earnings (a very low P/E that is just a good year) is blocked. Scans <b>Nifty 500 + Midcap 150 + Smallcap 250 + Microcap 250</b> (about 750 stocks; the cheapest ~160 get the full check). Rescans once a day when you open this section. Small and microcap stocks are thinly traded, so check volume before buying. Entry = buy in 3 parts at 25% / 33% / 40% below value; trim at 90% of value; exit at 100% or if the thesis breaks. Promoter pledge is not checked (no free data source) — verify it yourself.</div>
+                <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;">"Buffett Plus" score out of 100: quality (ROE, ROCE, low debt, profit every year) + earnings durability + margin of safety on <b>5-year-average</b> earnings + trend. Stocks must pass hard gates first, so a cyclical at peak earnings (a very low P/E that is just a good year) is blocked. Reads the <b>daily full-market scan (NSE + BSE, liquid stocks only)</b> and applies the Buffett gates to every stock in it: ROE and ROCE at least 12%, debt/equity at most 0.7 (banks and NBFCs are exempt), promoter pledge under 10%, and a margin of safety of at least 25% for Entry (10% for Watch). Rescans once a day when you open this section. Small and microcap stocks are thinly traded, so check volume before buying. Entry = buy in 3 parts at 25% / 33% / 40% below value; trim at 90% of value; exit at 100% or if the thesis breaks. Promoter pledge is not checked (no free data source) — verify it yourself.</div>
                 <button type="button" class="add-btn full-width" id="scrBuffettRescan">🔄 Rescan now</button>
                 <div id="scrBuffettStatus" style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;"></div>
                 <div id="scrBuffettResult" style="margin-top:10px;max-height:520px;overflow-y:auto;"></div>
@@ -9022,6 +9022,7 @@ allStocks=demo;render();
       if(summaryEl) summaryEl.innerHTML = '';
       const avgBox0 = document.getElementById('spendAnalysisCatAvg');
       if(avgBox0) avgBox0.innerHTML = '';
+      const sp0 = document.getElementById('spendAnalysisSplit'); if(sp0) sp0.innerHTML = '';
       return;
     }
     totalEl.style.display = '';
@@ -9029,8 +9030,8 @@ allStocks=demo;render();
       const pct = total > 0 ? (r.amount / total * 100) : 0;
       return `
         <div class="spend-analysis-row">
-          <div class="spend-analysis-row-head">
-            <span class="sa-label">${escapeHtml(r.label)}</span>
+          <div class="spend-analysis-row-head" data-sa-open="${escapeHtml(r.label)}" style="cursor:pointer;" title="Tap to see the split-up entries behind this value">
+            <span class="sa-label">${escapeHtml(r.label)} <span style="font-size:10px;color:var(--ink-soft);font-weight:400;">${window.__saOpen === r.label ? '\u25b4 split-up' : '\u25be split-up'}</span></span>
             <span class="sa-figs">${pct.toFixed(1)}% · ${fmt(r.amount)}</span>
           </div>
           <div class="spend-analysis-bar-track"><div class="spend-analysis-bar-fill" style="width:${pct.toFixed(1)}%;"></div></div>
@@ -9069,7 +9070,7 @@ allStocks=demo;render();
           <label class="sa-cat-label" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
             <input type="checkbox" ${attr} ${checked ? 'checked' : ''}> ${escapeHtml(label)}
           </label>
-          <span class="sa-cat-amount">${fmt(amt)}</span>
+          <span class="sa-cat-amount" data-sa-open="${escapeHtml(label)}" style="cursor:pointer;text-decoration:underline dotted;" title="Tap to see the split-up entries behind this value">${fmt(amt)}</span>
         </div>`;
       summaryEl.innerHTML = chip('ALL', total, allOn, 'data-sa-all="1"')
         + present.map(k => chip(k, buckets[k], isOn(k), `data-sa-cat="${escapeHtml(k)}"`)).join('');
@@ -9108,6 +9109,42 @@ allStocks=demo;render();
         }
       }
     }
+    try{ renderSaSplit(cards, saCanon, total); }catch(e){ console.warn('split-up failed', e); }
+  }
+  // Tap a heading (Others, EMI, Tea ...) or ALL: list the individual card entries that make up that value.
+  // Each entry has an Edit button that opens it in the card form, so a wrong entry can be corrected and the total re-adjusts.
+  function renderSaSplit(cards, saCanon, total){
+    const chartEl = document.getElementById('spendAnalysisChart'); if(!chartEl) return;
+    let box = document.getElementById('spendAnalysisSplit');
+    if(!box){ box = document.createElement('div'); box.id = 'spendAnalysisSplit'; box.style.cssText = 'margin-top:10px;'; const t = document.getElementById('spendAnalysisTotal'); (t && t.parentNode ? t.parentNode : chartEl.parentNode).insertBefore(box, t ? t.nextSibling : null); }
+    if(!box.dataset.bound){
+      box.dataset.bound = '1';
+      document.addEventListener('click', (e) => {
+        const o = e.target.closest && e.target.closest('[data-sa-open]');
+        if(o && (o.closest('#spendAnalysisChart') || o.closest('#spendAnalysisCategorySummary'))){
+          const k = o.getAttribute('data-sa-open'); window.__saOpen = (window.__saOpen === k) ? null : k; renderSpendAnalysis(); return;
+        }
+        const ed = e.target.closest && e.target.closest('[data-sa-edit]');
+        if(ed && ed.closest('#spendAnalysisSplit')){ startEditCard(ed.getAttribute('data-sa-edit')); return; }
+        if(e.target.closest && e.target.closest('[data-sa-close]')){ window.__saOpen = null; renderSpendAnalysis(); }
+      });
+    }
+    const key = window.__saOpen;
+    if(!key){ box.innerHTML = ''; return; }
+    const clean = c => c.emi ? 'EMI' : ((c.desc || 'Uncategorized').replace(/\s+\u2014\s+installment\s+\d+\/\d+\s*$/i, '').trim() || 'Uncategorized');
+    const list = cards.filter(c => key === 'ALL' || saCanon(clean(c)) === key).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+    const sum = list.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+    const rowsHtml = list.map(c => `<tr style="border-top:1px solid var(--line,#e5e5e5);">
+        <td style="padding:5px 4px;white-space:nowrap;font-size:12px;">${escapeHtml(c.date || '')}</td>
+        <td style="padding:5px 4px;font-size:12px;"><b>${escapeHtml(clean(c))}</b>${c.details ? '<br><span style="color:var(--ink-soft);font-size:11px;">' + escapeHtml(c.details) + '</span>' : ''}${key === 'ALL' ? '<br><span style="color:var(--ink-soft);font-size:10.5px;">under ' + escapeHtml(saCanon(clean(c))) + '</span>' : ''}<br><span style="color:var(--ink-soft);font-size:10.5px;">${escapeHtml([c.bank, c.cardLabel].filter(Boolean).join(' \u00b7 '))}</span></td>
+        <td style="padding:5px 4px;white-space:nowrap;text-align:right;font-size:12px;font-weight:600;">${fmt(Number(c.amount) || 0)}</td>
+        <td style="padding:5px 0 5px 6px;"><button type="button" class="add-btn ghost" data-sa-edit="${escapeHtml(c.id)}" style="padding:3px 8px;font-size:11px;">Edit</button></td></tr>`).join('');
+    box.innerHTML = `<div style="background:var(--paper-deep);border-radius:10px;padding:10px 12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><strong style="font-size:13px;">${escapeHtml(key)} \u2014 split-up (${list.length} entr${list.length === 1 ? 'y' : 'ies'})</strong><button type="button" class="add-btn ghost" data-sa-close="1" style="padding:3px 8px;font-size:11px;">Close</button></div>
+      ${list.length ? `<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;">${rowsHtml}</table></div>
+      <div style="display:flex;justify-content:space-between;border-top:2px solid var(--line,#ccc);margin-top:4px;padding-top:6px;font-size:13px;font-weight:700;"><span>Total</span><span>${fmt(sum)}</span></div>
+      <div style="font-size:10.5px;color:var(--ink-soft);margin-top:4px;">Tap Edit to correct an entry (for example change its description to move it under another heading); this view updates after you save.</div>` : '<div class="empty">No entries.</div>'}
+    </div>`;
   }
   ['spendAnalysisFrom','spendAnalysisTo'].forEach(id => {
     document.addEventListener('change', (e) => { if(e.target && e.target.id === id) renderSpendAnalysis(); });
@@ -11131,6 +11168,70 @@ allStocks=demo;render();
       + (rows.length > max ? '<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Showing the first ' + max + ' of ' + rows.length + '.</div>' : '')
       + '<div style="font-size:10px;color:var(--ink-soft);margin-top:6px;line-height:1.5;">Intrinsic = a rough estimate (Graham number, Graham growth formula and justified price-to-book, averaged) unless the list has its own value. Value gap = how far the price is below (+) or above (\u2212) it. Entry zone = intrinsic value less a ' + Math.round(SU_MOS * 100) + '% margin of safety (12% band), or the list\u2019s own technical levels when no value is available. Tap a stock for its chart.</div>';
   }
+  // ---- Sortable column headers (small up/down arrows, like Screener.in) on every Investment Screener table ----
+  // Click a header: ascending, click again: descending, a third click restores the original order. Works on every list that
+  // has a header row (# Company Score Price Intrinsic Value gap Research entry zone Accumulation window Flags).
+  (function tblSortInit(){
+    const SEL = '.accordion[data-key^="screen-"] table';
+    const NUM = /^[\u20b9$]?\s*(?:AED\s*)?[+\-\u2212]?\d[\d,]*(?:\.\d+)?/;
+    function cellVal(td){
+      const t = (td.textContent || '').replace(/\s+/g, ' ').trim();
+      if(!t || t === '\u2014' || t === '\u2026' || /^estimating/i.test(t) || /^value data missing/i.test(t)) return null;
+      const m = t.match(NUM);
+      if(m) return parseFloat(m[0].replace(/[^\d.+\-\u2212]/g, '').replace('\u2212', '-'));
+      return t.toLowerCase();
+    }
+    function headRow(tbl){
+      const tr = tbl.rows[0];
+      if(!tr || tr.cells.length < 4 || tbl.rows.length < 3) return null;
+      for(const c of tr.cells){ if(!(c.textContent || '').trim() || c.querySelector('input,select,button')) return null; }
+      return tr;
+    }
+    function decorate(){
+      document.querySelectorAll(SEL).forEach(tbl => {
+        const hr = headRow(tbl); if(!hr) return;
+        Array.from(hr.cells).forEach(c => {
+          if(c.querySelector('.tbl-sort')) return;
+          c.style.cursor = 'pointer'; c.style.userSelect = 'none'; c.title = 'Click to sort';
+          const a = document.createElement('span'); a.className = 'tbl-sort'; a.textContent = ' \u21c5'; a.style.cssText = 'font-size:9px;opacity:.5;margin-left:2px;';
+          c.appendChild(a);
+        });
+      });
+    }
+    function paint(tbl, col, dir){
+      const hr = tbl.rows[0]; if(!hr) return;
+      Array.from(hr.cells).forEach((c, i) => { const a = c.querySelector('.tbl-sort'); if(!a) return; const on = i === col && dir; a.textContent = on ? (dir === 'asc' ? ' \u25b2' : ' \u25bc') : ' \u21c5'; a.style.opacity = on ? '1' : '.5'; });
+    }
+    document.addEventListener('click', e => {
+      const cell = e.target.closest && e.target.closest('td,th'); if(!cell) return;
+      const tbl = cell.closest('table'); if(!tbl || !tbl.matches(SEL)) return;
+      const hr = tbl.rows[0]; if(!hr || cell.parentNode !== hr || !cell.querySelector('.tbl-sort')) return;
+      const col = cell.cellIndex, n = hr.cells.length;
+      const body = Array.from(tbl.rows).slice(1).filter(r => r.cells.length === n);
+      if(body.length < 2) return;
+      body.forEach((r, i) => { if(r.dataset.o == null) r.dataset.o = i; });
+      const same = tbl.dataset.sortCol === String(col), cur = same ? tbl.dataset.sortDir : '';
+      const dir = cur === 'asc' ? 'desc' : cur === 'desc' ? '' : 'asc';
+      if(dir){
+        const k = 'asc' === dir ? 1 : -1;
+        body.sort((a, b) => {
+          const x = cellVal(a.cells[col]), y = cellVal(b.cells[col]);
+          if(x == null && y == null) return a.dataset.o - b.dataset.o;
+          if(x == null) return 1; if(y == null) return -1;          // empty values always last
+          if(typeof x === 'number' && typeof y === 'number') return (x - y) * k || (a.dataset.o - b.dataset.o);
+          if(typeof x === 'number') return -1; if(typeof y === 'number') return 1;
+          return x.localeCompare(y) * k || (a.dataset.o - b.dataset.o);
+        });
+      } else body.sort((a, b) => a.dataset.o - b.dataset.o);
+      const parent = body[0].parentNode; body.forEach(r => parent.appendChild(r));
+      if(/^#/.test((hr.cells[0].textContent || '').trim())) body.forEach((r, i) => { const c0 = r.cells[0]; if(c0 && /^\d+$/.test((c0.textContent || '').trim())) c0.textContent = String(i + 1); });
+      tbl.dataset.sortCol = dir ? String(col) : ''; tbl.dataset.sortDir = dir;
+      paint(tbl, col, dir);
+    });
+    let t = null;
+    try{ new MutationObserver(() => { clearTimeout(t); t = setTimeout(decorate, 300); }).observe(document.body, { childList: true, subtree: true }); }catch(e){}
+    decorate();
+  })();
   function suFromVerdict(r, extra){
     const ee = computeEntryExitPrice(r), vname = r.verdict ? (r.verdict === 'Neutral' ? 'Hold' : r.verdict) : null;
     const x = { symbol: r.symbol, name: r.name, price: r.price, scoreText: vname, flags: (vname ? [vname] : []).concat(extra || []) };
@@ -12256,7 +12357,7 @@ allStocks=demo;render();
   // Alerts fire only when a stock's zone CHANGES vs the previous scan. Fully self-contained and
   // try/catch-wrapped so a failure here can never break the rest of the page. ----
   const BUFFETT_SEEDS = [{ name: 'Chennai Petroleum', symbol: 'CHENNPETRO.NS' }];
-  const BUFFETT_UNIVERSE_VER = 'allcap-750-v2';   // bump to force one fresh rescan when the universe changes
+  const BUFFETT_UNIVERSE_VER = 'daily-v3';   // bump to force one fresh rescan when the universe changes
   const BUFFETT_CAPS = { LARGECAP: 'Large', MIDCAP: 'Mid', SMALLCAP: 'Small', MICROCAP: 'Micro' };
   const BUFFETT_ZONES = {
     ENTRY: ['\ud83d\udfe2 Entry zone', '#1e8449', 0], WATCH: ['\ud83d\udfe1 Watch', '#b8860b', 1], TRIM: ['\ud83d\udfe0 Trim', '#b9770e', 2],
@@ -12287,6 +12388,7 @@ allStocks=demo;render();
       if(r.mosPct != null) fl.push('MoS ' + r.mosPct + '%');
       if(r.cap && BUFFETT_CAPS[r.cap]) fl.push(BUFFETT_CAPS[r.cap]);
       if(r.industry) fl.push(r.industry);
+      (r.flagsExtra || []).forEach(x => fl.push(x));
       return { symbol: r.symbol, name: r.name, price: r.price, score: r.score, intrinsic: r.intrinsic,
         entryLow: tr.length ? Math.min.apply(null, tr) : null, entryHigh: tr.length ? Math.max.apply(null, tr) : null,
         acc: z[0] + (r.trimAt != null ? ' \u00b7 trim ' + suRs(r.trimAt, r.symbol) + ', exit ' + suRs(r.exitAt, r.symbol) + ', review stop ' + suRs(r.reviewStop, r.symbol) : ''),
@@ -12304,7 +12406,55 @@ allStocks=demo;render();
     const rows = [...scan.results].sort((a, b) => (BUFFETT_ZONES[a.zone] || BUFFETT_ZONES.NONE)[2] - (BUFFETT_ZONES[b.zone] || BUFFETT_ZONES.NONE)[2] || (b.score || 0) - (a.score || 0));
     const hits = rows.filter(r => !r.error && (r.zone === 'ENTRY' || r.zone === 'WATCH')).length;
     const note = hits ? '' : '<div style="font-size:11px;margin:4px 0 8px 0;padding:6px 8px;border:1px dashed var(--line);border-radius:8px;">No stock is in an Entry or Watch zone today \u2014 that is normal for a strict Buffett screen. Below are your tracked stocks (e.g. CPCL) and the closest candidates.</div>';
-    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last scanned: ${scan.date} \u00b7 ${scan.deepScanned || 0} stocks analysed in depth of ${scan.universe || 0} in the universe (Nifty 500 + Midcap + Smallcap + Microcap)</div>${note}${rows.length ? buffettTableHtml(rows) : '<div class="empty">Nothing passed the screen today.</div>'}`;
+    box.innerHTML = `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;">Last scanned: ${scan.date} \u00b7 ${scan.deepScanned || 0} stocks analysed ${scan.src === 'daily' ? 'of ' + (scan.universe || 0) + ' NSE + BSE stocks in the daily full-market scan (data of ' + (scan.dataDate || scan.date) + ')' : 'in depth of ' + (scan.universe || 0) + ' in the universe (Nifty 500 + Midcap + Smallcap + Microcap)'}</div>${note}${rows.length ? buffettTableHtml(rows) : '<div class="empty">Nothing passed the screen today.</div>'}`;
+  }
+  // The live Yahoo fundamentals calls fail from the server for almost every stock (that is why the old scan analysed 0 stocks),
+  // so the screen now reads the daily full-market scan (data/daily_shortlist.csv: NSE + BSE, built after market close from
+  // bhavcopy + Screener.in + Yahoo) and applies the Buffett gates to it. Yahoo deep-scan stays as a fallback only.
+  async function buffettFromShortlist(extra){
+    const r = await fetch('/data/daily_shortlist.csv?t=' + Date.now(), { cache: 'no-store' });
+    if(!r.ok) throw new Error('daily scan file not found');
+    const rows = dsParseCsv(await r.text());
+    if(!rows.length) throw new Error('daily scan file is empty');
+    const n = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
+    const norm = t => String(t || '').toLowerCase().replace(/\.(ns|bo)$/, '').replace(/\b(limited|ltd|corporation|corp|industries|india)\b/g, '').replace(/[^a-z0-9]/g, '');
+    const build = x => {
+      const price = n(x.price), iv = n(x.intrinsic_value); if(!(price > 0) || !(iv > 0)) return null;
+      const roe = n(x.roe), roce = n(x.roce), de = n(x.debt_equity), pledge = n(x.pledge_pct), score = n(x.score) || 0, mc = n(x.market_cap_cr) || 0;
+      const fin = /financial/i.test(x.sector || '');          // banks/NBFCs are leveraged by design: no D/E or ROCE gate
+      const mos = (1 - price / iv) * 100;
+      const gates = { roe: roe != null && roe >= 12, roce: fin || (roce != null && roce >= 12), debt: fin || de == null || de <= 0.7, pledge: pledge == null || pledge < 10 };
+      const gatesPass = Object.values(gates).every(Boolean);
+      let zone = 'NONE';
+      if(price >= iv) zone = 'EXIT_FULL'; else if(price >= iv * 0.9) zone = 'TRIM';
+      else if(gatesPass && mos >= 25 && score >= 60) zone = mos > 60 ? 'WATCH' : 'ENTRY';   // value gap above +150% = data probably wrong: watch, never entry
+      else if(gatesPass && mos >= 10) zone = 'WATCH';
+      const tr = [0.75, 0.67, 0.60].map(m => Math.round(iv * m));
+      const fx = [];
+      if(mos > 60) fx.push('Value gap above +150%: verify the data');
+      const failed = Object.keys(gates).filter(k => !gates[k]); if(failed.length) fx.push('Fails: ' + failed.join(', '));
+      if(pledge == null) fx.push('Pledge unverified');
+      if(fin) fx.push('Financial: debt gate skipped');
+      if(/energy|basic materials/i.test(x.sector || '')) fx.push('Cyclical: check earnings are not at a peak');
+      return { symbol: x.symbol, name: x.name, price, score, intrinsic: Math.round(iv), mosPct: +mos.toFixed(1), zone, gatesPass, entryTranches: tr,
+        trimAt: Math.round(iv * 0.9), exitAt: Math.round(iv), reviewStop: Math.round(tr[2] * 0.85), industry: x.sector || '', cap: mc >= 20000 ? 'LARGECAP' : mc >= 5000 ? 'MIDCAP' : mc >= 1000 ? 'SMALLCAP' : 'MICROCAP', flagsExtra: fx };
+    };
+    const all = []; rows.forEach(x => { const b = build(x); if(b) all.push(b); });
+    const byKey = {}; rows.forEach(x => { byKey[norm(x.symbol)] = x; byKey[norm(x.name)] = x; });
+    const held = new Set(Array.from(buffettHeldNames()));
+    const out = all.filter(b => b.zone === 'ENTRY' || b.zone === 'WATCH');
+    // your tracked stocks (CPCL + watchlist) always show, whatever their zone
+    (extra || []).forEach(e => {
+      const hit = byKey[norm(e.symbol)] || byKey[norm(e.name)];
+      if(!hit){ out.push({ symbol: e.symbol, name: e.name, error: 'not in the daily scan (illiquid or no data)' }); return; }
+      const b = build(hit); if(b && !out.some(o => o.symbol === b.symbol)) out.push(b);
+    });
+    // nothing passed: show the closest candidates instead of an empty table
+    if(!out.some(o => !o.error && (o.zone === 'ENTRY' || o.zone === 'WATCH'))){
+      all.filter(b => b.gatesPass && b.mosPct > 0).sort((a, b) => b.mosPct - a.mosPct).slice(0, 15).forEach(b => { if(!out.some(o => o.symbol === b.symbol)) out.push(b); });
+    }
+    const date = (rows[0] && rows[0].data_date) || todayStr();
+    return { results: out, total: rows.length, scored: all.length, date };
   }
   async function ensureBuffettScan(force){
     const statusEl = document.getElementById('scrBuffettStatus');
@@ -12324,7 +12474,33 @@ allStocks=demo;render();
       list.concat(extra).forEach(i => { if(i.symbol){ names[i.symbol] = i.name || i.symbol; if(i.cap) capOf[i.symbol] = i.cap; } });
       const universe = Object.keys(names);
       const must = new Set(extra.map(i => i.symbol));
-      // 1) cheap pre-filter in chunks of 100
+      // 0) preferred path: the daily full-market scan (NSE + BSE)
+      let slErr = '';
+      try{
+        const sl = await buffettFromShortlist(extra);
+        if(sl && sl.results.length){
+          const prevZ = {}; if(scan && scan.results) scan.results.forEach(r => { if(!r.error) prevZ[r.symbol] = r.zone; });
+          if(!state.screenerScans) state.screenerScans = {};
+          state.screenerScans.buffett = { date: todayStr(), ver: BUFFETT_UNIVERSE_VER, results: sl.results, universe: sl.total, deepScanned: sl.scored, src: 'daily', dataDate: sl.date };
+          try{ logSignals('buffett', sl.results.filter(r => !r.error && r.gatesPass && r.zone === 'ENTRY')); }catch(e){}
+          save();
+          const hits = sl.results.filter(r => !r.error && (r.zone === 'ENTRY' || r.zone === 'WATCH')).length;
+          if(statusEl) statusEl.textContent = '\u2713 ' + sl.total + ' NSE + BSE stocks in the daily scan (data of ' + sl.date + '), ' + sl.scored + ' with a usable intrinsic value, ' + hits + ' pass the Buffett gates with a margin of safety. Updated ' + todayStr() + '.';
+          renderBuffettResults();
+          const heldN = buffettHeldNames(), watchedS = new Set((state.customWatchlist || []).map(i => i.symbol).filter(Boolean)), bn = [];
+          sl.results.forEach(r => {
+            if(r.error) return;
+            const pv = prevZ[r.symbol] || 'NONE'; if(r.zone === pv || r.zone === 'NONE') return;
+            const isExit = r.zone === 'TRIM' || r.zone.indexOf('EXIT') === 0;
+            if(isExit && !(heldN.has(normStockName(r.name)) || watchedS.has(r.symbol))) return;
+            const z = BUFFETT_ZONES[r.zone];
+            bn.push({ key: 'buffett_' + r.symbol + '_' + r.zone, title: '\ud83e\udde0 ' + r.name + ' \u2014 ' + z[0], body: 'Price \u20b9' + Math.round(r.price) + ' vs value \u20b9' + r.intrinsic + ' (margin of safety ' + r.mosPct + '%). Score ' + r.score + '/100.' });
+          });
+          if(bn.length) notifyForBanners(bn);
+          return;
+        }
+      }catch(e){ slErr = (e && e.message) || 'failed'; }
+      // 1) fallback: cheap Yahoo pre-filter in chunks of 100
       let keep = [], checked = 0, preErr = '';
       const rankOf = {};
       for(let i = 0; i < universe.length; i += 100){
@@ -12688,7 +12864,7 @@ allStocks=demo;render();
   }
   // ---- Sharia-compliant tick box on every Investment Screener sub-heading that lists stocks ----
   // Ticking hides every stock that is not verified Shariah-compliant (AAOIFI-style ratio screen, same as Monthly Investment Split).
-  const SH_SECTIONS = ['accumulate', 'holdings', 'customwatch', 'buffett', 'toppicks', 'earnings', 'compounder', 'multibagger', 'strongbuy', 'undervalued'];
+  const SH_SECTIONS = ['accumulate', 'holdings', 'customwatch', 'buffett', 'toppicks', 'earnings', 'compounder', 'multibagger', 'strongbuy', 'undervalued', 'mei', 'eii', 'daily', 'track', 'sector-peer', 'rebalance'];
   const shBusy = {};
   function shSel(){ return '.stock-row[data-symbol], .sh-row[data-symbol]'; }
   function shApply(key){
@@ -21112,7 +21288,7 @@ allStocks=demo;render();
   // Tapping it clears the offline cache and reloads, so an installed app always
   // picks up the newest deploy.
   (function(){
-    const APP_VERSION = '1.31.0', APP_VERSION_DATE = '3 Dec 2026';
+    const APP_VERSION = '1.32.0', APP_VERSION_DATE = '4 Dec 2026';
     const el = document.getElementById('appVersionBadge');
     if(!el) return;
     el.textContent = 'v' + APP_VERSION;
