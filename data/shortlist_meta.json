@@ -1,11 +1,11 @@
 {
- "data_date": "2026-12-23",
- "generated_at": "2026-12-24T01:51+05:30",
- "listed_in_universe": 3960,
- "after_liquidity_filter": 1571,
- "scored": 1368,
+ "data_date": "2026-12-24",
+ "generated_at": "2026-12-25T01:54+05:30",
+ "listed_in_universe": 3969,
+ "after_liquidity_filter": 1539,
+ "scored": 1357,
  "high_conviction": 0,
- "screener_checked": 178,
+ "screener_checked": 183,
  "filters": {
   "min_market_cap_cr": 500.0,
   "min_daily_turnover_cr": 1.0,
