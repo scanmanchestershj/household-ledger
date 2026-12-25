@@ -1,17 +1,19 @@
 {
- "data_date": "2026-12-24",
- "generated_at": "2026-12-25T01:54+05:30",
- "listed_in_universe": 3969,
- "after_liquidity_filter": 1539,
- "scored": 1357,
+ "data_date": "2026-12-25",
+ "generated_at": "2026-12-26T01:52+05:30",
+ "listed_in_universe": 2814,
+ "after_liquidity_filter": 1517,
+ "scored": 825,
  "high_conviction": 0,
- "screener_checked": 183,
+ "screener_checked": 127,
  "filters": {
   "min_market_cap_cr": 500.0,
   "min_daily_turnover_cr": 1.0,
   "margin_of_safety": 0.3
  },
  "top_pick": null,
- "notes": [],
+ "notes": [
+  "BSE bhavcopy parsed but returned no BSE-only stocks"
+ ],
  "sources": "NSE/BSE daily bhavcopy, Yahoo Finance, Screener.in. Research shortlist, not advice."
 }
